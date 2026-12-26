@@ -1,0 +1,50 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Loose Ends</title>
+<meta name="description" content="An ugly sweater that knits every promise you make, and unravels when you break one.">
+<link rel="icon" href="/icon.svg">
+<link rel="stylesheet" href="/style.css">
+</head>
+<body>
+<main>
+  <section class="portrait" aria-label="The sweater">
+    <header>
+      <h1>Loose Ends</h1>
+      <p>I knit every promise you make. Break one and I unravel.</p>
+    </header>
+    <canvas id="sweater" role="img" aria-label="A knitted sweater with one band for each promise"></canvas>
+    <div id="bubble"><p id="say" aria-live="polite"></p><button id="speak" type="button">Hear it</button></div>
+    <div id="time"><button id="skip" type="button">Skip a day</button><span id="clock"></span><button id="reset" type="button" class="plain">Start over</button></div>
+  </section>
+
+  <section class="side">
+    <form id="tell">
+      <label for="text">What did you promise?</label>
+      <textarea id="text" rows="3" maxlength="12000" placeholder="I'll send Priya the slides by Friday. Or paste a whole chat."></textarea>
+      <div class="row">
+        <button id="knit" type="submit">Knit it in</button>
+        <button id="mic" type="button" hidden aria-pressed="false">Say it</button>
+        <label class="me">My name in chats <input id="me" maxlength="40" autocomplete="off"></label>
+      </div>
+      <p id="error" role="alert"></p>
+    </form>
+    <h2 id="count"></h2>
+    <ol id="list"></ol>
+    <details id="settled" hidden><summary></summary><ol></ol></details>
+    <h2>What I did while you weren't looking</h2>
+    <ul id="log"></ul>
+    <footer class="care">
+      <h2>Care label</h2>
+      <ul id="wool"></ul>
+      <p id="mode"></p>
+      <form id="login"><label for="key">Owner key</label><div class="row"><input id="key" type="password" autocomplete="current-password"><button type="submit">Wear mine</button></div></form>
+      <button id="logout" type="button" class="plain" hidden>Take it off</button>
+    </footer>
+  </section>
+</main>
+<script type="module" src="/app.js"></script>
+</body>
+</html>

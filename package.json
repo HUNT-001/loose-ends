@@ -1,0 +1,21 @@
+{
+  "name": "loose-ends",
+  "version": "1.0.0",
+  "description": "An ugly sweater that knits every promise you make, and unravels when you break one.",
+  "type": "module",
+  "license": "MIT",
+  "engines": {
+    "node": ">=20"
+  },
+  "scripts": {
+    "start": "node server.js",
+    "test": "node --test",
+    "doctor": "node scripts/doctor.js",
+    "try-files": "node scripts/try-files.js"
+  },
+  "dependencies": {
+    "docx": "9.21.0",
+    "jszip": "3.10.2",
+    "pptxgenjs": "4.0.1"
+  }
+}

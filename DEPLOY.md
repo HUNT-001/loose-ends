@@ -1,0 +1,61 @@
+# Putting it on a Sprite
+
+Needs flyctl 0.5.34 or later. Replace `ORG` with your organization.
+
+1. **Sprite**
+   ```sh
+   fly sprites create -o ORG loose-ends --skip-console
+   ```
+2. **Connectors.** Dashboard → your org → Sprites → Connectors → Add connector. For each one, turn off "Allow all sprites" and allow the name prefix `loose-ends`. A connector with no policy refuses everyone.
+   - OpenRouter (API key)
+   - Box (Continue with Box)
+   - Deepgram (project key)
+   - Pinecone (API key; the index is created for you)
+3. **Code**, inside the Sprite:
+   ```sh
+   fly sprites console -o ORG -s loose-ends
+   git clone https://github.com/HUNT-001/loose-ends && cd loose-ends
+   npm ci && npm test && npm run doctor
+   ```
+   `doctor` really calls each connector and prints what is wrong. Fix anything marked X before going on.
+
+   Then check that real files come out:
+   ```sh
+   npm run try-files
+   ```
+   It sends three promises (a 5-slide deck, a document, a spreadsheet) through the real model, builds each file, opens it again to check it, and files it in Box. It prints what the model did and saves the files in `data/samples/`. Download them with `fly sprites console` and `cat`, or from Box.
+4. **Service**, still inside:
+   ```sh
+   sprite-env service register http --port 8080 --protocol http --cwd "$PWD" -- node server.js
+   cat data/owner.key     # sign in with this at the bottom of the page
+   ```
+5. **Make it public**, from your laptop:
+   ```sh
+   fly sprites config update -o ORG loose-ends --url-auth public
+   fly sprites info -o ORG loose-ends     # shows the URL
+   ```
+6. **Hourly wake**, from your laptop: see the top of `scripts/schedule.js`.
+
+## Settings
+
+| Variable | Default |
+|---|---|
+| `LOOSE_ENDS_MODEL` | `openrouter/free` |
+| `DEEPGRAM_VOICE` | `aura-2-thalia-en` |
+| `DEMO_DAILY_CALLS` | `400`, shared by all visitors |
+| `PINECONE_INDEX` | `loose-ends` |
+| `BOX_UPLOAD_PATH` | found by trying |
+| `BOX_GATEWAY_URL` and friends | discovered |
+
+`openrouter/free` costs nothing but allows only 50 requests a day until the account has bought $10 of credit, and visitors share that. When it runs out the app falls back to pattern matching. Set a paid model for judging week if you can.
+
+Pass them to `service register` with `--env KEY=VALUE`.
+
+## Updating
+
+Inside the Sprite:
+```sh
+cd loose-ends && git pull && npm ci && npm test
+```
+Then restart the `http` service so it loads the new code (`sprite-env service --help` lists the commands; deleting and re-registering it as in step 4 also works).
+Visitors' files live only in their sandbox and are deleted on restart. The owner's files stay in `data/files/` and in Box.

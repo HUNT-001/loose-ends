@@ -1,0 +1,190 @@
+// Draws the sweater. Each promise is one band, 84 stitches by 11, with its
+// label knitted in. Overdue bands lose stitches from the right, letter by letter.
+const W = 84, BAND = 11, SLEEVE = 22, SX = 6.4, SY = 6.1, HOUR = 3_600_000;
+// Clashing on purpose. [band, lettering]
+export const COLORS = [['#d3122b', '#ffe45c'], ['#0b7a3e', '#ff9fd0'], ['#e0218a', '#c9f24b'], ['#f2b705', '#b3131f'], ['#0c8f9c', '#ffd9a0'],
+  ['#7a2fb8', '#ffcf33'], ['#f26a1b', '#134e8e'], ['#8a5a1f', '#8ff0d2'], ['#1f4fc4', '#ff8a5c'], ['#97b81e', '#8a0f5c']];
+const FILLER = [['#0b7a3e', '#fdf3dc'], ['#d3122b', '#fdf3dc']];
+
+const FONT = {};
+'0:3E5149453E 1:00427F4000 2:4261514946 3:2141454B31 4:1814127F10 5:2745454539 6:3C4A494930 7:0171090503 8:3649494936 9:064949291E A:7E1111117E B:7F49494936 C:3E41414122 D:7F4141221C E:7F49494941 F:7F09090901 G:3E4149497A H:7F0808087F I:00417F4100 J:2040413F01 K:7F08142241 L:7F40404040 M:7F020C027F N:7F0408107F O:3E4141413E P:7F09090906 Q:3E4151215E R:7F09192946 S:4649494931 T:01017F0101 U:3F4040403F V:1F2040201F W:3F4038403F X:6314081463 Y:0708700807 Z:6151494543'
+  .split(' ').forEach((g) => { FONT[g[0]] = g.slice(2).match(/../g).map((h) => parseInt(h, 16)); });
+const MOTIF = {
+  tree: '....#....|...###...|..#####..|...###...|..#####..|.#######.|....#....', gift: '.##...##.|..#####..|#########|####.####|#########|####.####|####.####',
+  snowman: '...###...|..#.#.#..|...###...|..#####..|.###.###.|.#######.|..#####..', mug: '..#..#...|...#..#..|.######..|.######.#|.######.#|.########|..####...',
+  phone: '..#####..|..#...#..|..#...#..|..#...#..|..#...#..|..##.##..|..#####..', coin: '..#####..|.##.#.##.|.#.###.#.|.#.#...#.|.#.###.#.|.##.#.##.|..#####..',
+  heart: '.##...##.|####.####|#########|.#######.|..#####..|...###...|....#....', star: '....#....|.#..#..#.|..#.#.#..|####.####|..#.#.#..|.#..#..#.|....#....',
+  cat: '.#.....#.|.##...##.|.#######.|.#.###.#.|.#######.|..##.##..|...###...', laptop: '.#######.|.#.....#.|.#.#.#.#.|.#.....#.|.#######.|#########|.........',
+  candy: '...###...|..#...#..|..#...#..|......#..|......#..|......#..|......#..' };
+
+function bandGrid(p) {
+  const g = Array.from({ length: BAND }, () => new Uint8Array(W));
+  if (!p) { // plain fair-isle filler
+    for (let x = 0; x < W; x++) { for (const y of [1, 9]) g[y][x] = x % 4 < 2; for (let y = 3; y < 8; y++) g[y][x] = (Math.abs(((x + 5) % 10) - 5) + Math.abs(y - 5)) % 5 === 2; }
+    return g;
+  }
+  for (let x = 0; x < W; x += 2) g[0][x] = g[10][x + 1] = 1;
+  const put = (art, at) => art.split('|').forEach((row, y) => [...row].forEach((c, x) => { if (c === '#') g[y + 2][x + at] = 1; }));
+  put(MOTIF[p.motif] || MOTIF.star, 2); put(MOTIF[p.motif] || MOTIF.star, W - 11);
+  const s = p.knit.slice(0, 10); let x = Math.round((W - s.length * 6 + 1) / 2);
+  for (const ch of s) { (FONT[ch] || []).forEach((col, i) => { for (let y = 0; y < 7; y++) if (col >> y & 1) g[y + 2][x + i] = 1; }); x += 6; }
+  return g;
+}
+
+// 0 = whole, 1 = gone. Frays a little on the last day, then goes over three days.
+export function frayed(p, now) {
+  if (p.state === 'kept') return 0;
+  if (p.state === 'dropped') return 1;
+  const h = (now - p.due) / HOUR;
+  return h < -24 ? 0 : h < 0 ? .1 * (1 + h / 24) : Math.min(1, .1 + .9 * h / 72);
+}
+
+const sprites = new Map();
+const hash = (a, b) => { const n = Math.sin(a * 127.1 + b * 311.7) * 43758.5; return n - Math.floor(n); };
+function shade(hex, k) { return `rgb(${[1, 3, 5].map((i) => Math.min(255, Math.round(parseInt(hex.slice(i, i + 2), 16) * k))).join(' ')})`; }
+function stitch(hex, v) {
+  const key = hex + v; let c = sprites.get(key);
+  if (c) return c;
+  c = document.createElement('canvas'); c.width = Math.ceil(SX * 2) + 4; c.height = Math.ceil(SY * 2) + 8;
+  const g = c.getContext('2d'); g.scale(2, 2); g.translate(1, 1); g.lineCap = 'round';
+  const leg = (x0, x1, col, w, dy = 0) => { g.strokeStyle = col; g.lineWidth = w; g.beginPath(); g.moveTo(x0, .6 + dy); g.lineTo(x1, SY + .6 + dy); g.stroke(); };
+  const k = .92 + v * .08;
+  leg(1.1, SX / 2 - .1, shade(hex, k * .55), 3.3, .5); leg(SX - 1.1, SX / 2 + .1, shade(hex, k * .5), 3.3, .5);
+  leg(1.1, SX / 2 - .3, shade(hex, k), 2.5); leg(SX - 1.1, SX / 2 + .3, shade(hex, k * .88), 2.5);
+  leg(1, SX / 2 - .7, shade(hex, k * 1.25), .7);
+  sprites.set(key, c); return c;
+}
+
+export function mount(canvas, onPick) {
+  const ctx = canvas.getContext('2d'), calm = matchMedia('(prefers-reduced-motion: reduce)');
+  let bands = [], now = 0, shown = new Map(), knitted = new Map(), body = null, bodyKey = '', yarns = new Map(), lit = null, view = null, mouse = [0, 0], blink = 0;
+  const rows = () => Math.max(5, bands.length) * BAND;
+
+  function set(promises, t, instant) {
+    now = t;
+    bands = promises.filter((p) => p.state !== 'dropped' || t - p.closed < 48 * HOUR).slice(-8);
+    for (const p of bands) if (!shown.has(p.id)) { shown.set(p.id, instant ? frayed(p, now) : 0); knitted.set(p.id, instant ? 1 : 0); }
+    for (const id of [...yarns.keys()]) if (!bands.some((p) => p.id === id)) yarns.delete(id);
+    bodyKey = '';
+    canvas.setAttribute('aria-label', `A knitted sweater. ${bands.map((p) => `${p.knit}: ${p.state === 'kept' ? 'kept, lit up' : frayed(p, now) > .1 ? 'unravelling' : 'intact'}`).join('. ')}`);
+  }
+
+  const holes = (p) => Math.floor((shown.get(p.id) ?? 0) * W * BAND);
+  function drawBand(g, i, rowTop) {
+    const p = bands[i], grid = bandGrid(p), [bg, fg] = p ? COLORS[p.color % COLORS.length] : FILLER[i % 2];
+    const gone = p ? holes(p) : 0, made = p ? Math.floor((knitted.get(p.id) ?? 1) * W) : W;
+    if (gone || made < W) { // bare ladders where stitches were
+      g.strokeStyle = shade(bg, .75); g.lineWidth = .8;
+      const from = Math.min(made, W - Math.ceil(gone / BAND));
+      for (let y = 0; y < BAND; y++) { g.beginPath(); for (let x = from; x <= W; x++) g.lineTo(x * SX, (rowTop + y + .5) * SY + (x % 2 ? 1.1 : -1.1)); g.stroke(); }
+    }
+    for (let x = 0; x < Math.min(W, made); x++) for (let y = 0; y < BAND; y++) {
+      const col = W - 1 - x, order = col * BAND + (col % 2 ? y : BAND - 1 - y);
+      if (order < gone) continue;
+      g.drawImage(stitch(grid[y][x] ? fg : bg, Math.floor(hash(x, y + rowTop) * 3)), x * SX - 1, (rowTop + y) * SY - 1, Math.ceil(SX * 2) / 2 + 2, Math.ceil(SY * 2) / 2 + 4);
+    }
+    if (p?.moves) for (let m = 0; m < Math.min(3, p.moves); m++) { // darning patches
+      const px = (6 + m * 5) * SX, py = (rowTop + 6.5) * SY; g.save(); g.translate(px, py); g.rotate(-.12 + m * .2);
+      g.fillStyle = '#c98a4b'; g.fillRect(-13, -13, 27, 27); g.strokeStyle = 'rgb(90 40 10 / .35)'; g.lineWidth = 1;
+      for (let k = -10; k < 14; k += 5) { g.beginPath(); g.moveTo(k, -13); g.lineTo(k, 14); g.moveTo(-13, k); g.lineTo(14, k); g.stroke(); }
+      g.strokeStyle = '#fff6df'; g.lineWidth = 1.8; g.setLineDash([4, 3]); g.strokeRect(-11, -11, 23, 23); g.restore();
+    }
+  }
+  function ribs(g, top, n, w, a, b) { for (let y = 0; y < n; y++) for (let x = 0; x < w; x++) g.drawImage(stitch(x % 4 < 2 ? a : b, 1), x * SX - 1, (top + y) * SY - 1, 9, 11); }
+
+  function redraw() {
+    const R = rows(), w = W * SX, h = (R + 10) * SY, sl = Math.min(R, 62);
+    body ??= {};
+    const make = (cw, ch) => { const c = document.createElement('canvas'); c.width = cw * 2; c.height = ch * 2; const g = c.getContext('2d'); g.scale(2, 2); return [c, g]; };
+    let g;
+    [body.main, g] = make(w + 4, h + 6); body.w = w; body.h = h;
+    ribs(g, 0, 5, W, '#f2b705', '#e0218a');
+    for (let i = 0; i < R / BAND; i++) drawBand(g, i, 5 + i * BAND);
+    ribs(g, 5 + R, 5, W, '#e0218a', '#f2b705');
+    // Cut the neckline and slope the shoulders.
+    g.globalCompositeOperation = 'destination-out';
+    g.beginPath(); g.ellipse(w / 2, -4, 74, 40, 0, 0, 7); g.fill();
+    for (const s of [0, 1]) { g.beginPath(); const X = (v) => s ? w + 4 - v : v; g.moveTo(X(0), 0); g.lineTo(X(w / 2 - 74), 0); g.lineTo(X(0), 24); g.fill(); }
+    g.globalCompositeOperation = 'source-over';
+    [body.sleeve, g] = make(SLEEVE * SX + 4, (sl + 7) * SY + 6);
+    for (let y = 0; y < sl; y++) {
+      const i = Math.floor(y / BAND), p = bands[i], [bg, fg] = p ? COLORS[p.color % COLORS.length] : FILLER[i % 2], inset = Math.floor(y / sl * 4);
+      for (let x = inset; x < SLEEVE - inset; x++) {
+        const yy = y % BAND, dot = yy === 0 || yy === 10 ? (x + yy) % 2 : (Math.abs((x % 11) - 5) + Math.abs(yy - 5)) % 5 === 2;
+        g.drawImage(stitch(dot ? fg : bg, Math.floor(hash(x, y) * 3)), x * SX - 1, y * SY - 1, 9, 11);
+      }
+    }
+    g.save(); g.translate(4 * SX, 0); ribs(g, sl, 6, SLEEVE - 8, '#e0218a', '#f2b705'); g.restore();
+    body.sh = (sl + 7) * SY;
+  }
+
+  function backdrop(w, h) { // a 1980s school portrait
+    const g = ctx.createRadialGradient(w / 2, h * .45, 30, w / 2, h * .5, Math.max(w, h) * .75);
+    g.addColorStop(0, '#6a3fb5'); g.addColorStop(.45, '#33207c'); g.addColorStop(1, '#150b38'); ctx.fillStyle = g; ctx.fillRect(0, 0, w, h);
+    ctx.save(); ctx.lineCap = 'round';
+    const L = [[-.1, .3, .8, 1.1, '#ff2fa0'], [.15, -.1, 1.1, .62, '#2ff3e0'], [-.1, .78, 1.1, .2, '#ff2fa0'], [.5, 1.1, 1.1, .4, '#ffe45c'], [-.1, .55, .55, -.1, '#2ff3e0'], [.02, 1.1, .5, -.1, '#8f5bff']];
+    for (const [a, b, c, d, col] of L) for (const [lw, al] of [[14, .1], [6, .22], [1.6, .9]]) { ctx.globalAlpha = al; ctx.strokeStyle = al > .5 ? '#fff' : col; ctx.lineWidth = lw; ctx.beginPath(); ctx.moveTo(a * w, b * h); ctx.lineTo(c * w, d * h); ctx.stroke(); }
+    ctx.restore();
+  }
+
+  function yarn(p, i, floor) {
+    const gone = holes(p); if (!gone) { yarns.delete(p.id); return; }
+    const col = Math.floor(gone / BAND), ax = (W - col) * SX, ay = (5 + i * BAND + BAND / 2) * SY;
+    let y = yarns.get(p.id);
+    if (!y) { y = Array.from({ length: 26 }, (_, k) => ({ x: ax + k, y: ay + k * 2, px: ax + k, py: ay + k * 2 })); yarns.set(p.id, y); }
+    const seg = 4 + 22 * (gone / (W * BAND)), t = performance.now() / 900;
+    for (let k = 1; k < y.length; k++) { const q = y[k], vx = (q.x - q.px) * .96, vy = (q.y - q.py) * .96; q.px = q.x; q.py = q.y; q.x += vx + Math.sin(t + k * .3 + i) * .05; q.y += vy + .5; if (q.y > floor) { q.y = floor + Math.sin(k * 1.7) * 3; q.x += Math.cos(k * 2.1) * 1.2; } }
+    for (let n = 0; n < 6; n++) { y[0].x = ax; y[0].y = ay; for (let k = 1; k < y.length; k++) { const a = y[k - 1], b = y[k], dx = b.x - a.x, dy = b.y - a.y, d = Math.hypot(dx, dy) || 1, f = (d - seg) / d / (k === 1 ? 1 : 2); if (d > seg) { b.x -= dx * f; b.y -= dy * f; if (k > 1) { a.x += dx * f; a.y += dy * f; } } } }
+    const c = COLORS[p.color % COLORS.length][0];
+    for (const [lw, s, o] of [[5, shade(c, .45), 1.2], [3.6, c, 0], [1, shade(c, 1.35), -.8]]) {
+      ctx.strokeStyle = s; ctx.lineWidth = lw; ctx.lineJoin = ctx.lineCap = 'round'; ctx.beginPath(); ctx.moveTo(y[0].x, y[0].y + o);
+      for (let k = 1; k < y.length - 1; k++) ctx.quadraticCurveTo(y[k].x, y[k].y + o, (y[k].x + y[k + 1].x) / 2, (y[k].y + y[k + 1].y) / 2 + o); ctx.stroke();
+    }
+  }
+  const bulb = (x, y, k, t) => { const on = calm.matches || Math.sin(t / 260 + k * 2.1) > -.2, c = ['#ff3b3b', '#ffe45c', '#46ff7a', '#4ac6ff', '#ff6ad5'][k % 5];
+    if (on) { const g = ctx.createRadialGradient(x, y, 1, x, y, 13); g.addColorStop(0, c); g.addColorStop(1, 'transparent'); ctx.globalAlpha = .7; ctx.fillStyle = g; ctx.fillRect(x - 13, y - 13, 26, 26); ctx.globalAlpha = 1; }
+    ctx.fillStyle = on ? c : shade(c, .4); ctx.beginPath(); ctx.ellipse(x, y, 3.4, 4.6, 0, 0, 7); ctx.fill(); if (on) { ctx.fillStyle = '#fff'; ctx.beginPath(); ctx.arc(x - 1, y - 1.5, 1.1, 0, 7); ctx.fill(); } };
+  function pom(x, y, r, c, s) { for (let k = 0; k < 70; k++) { const a = hash(k, s) * 6.3, d = Math.sqrt(hash(s, k)) * r; ctx.strokeStyle = shade(c, .6 + hash(k, k) * .6); ctx.lineWidth = 2.2; ctx.beginPath(); ctx.moveTo(x + Math.cos(a) * d * .4, y + Math.sin(a) * d * .4); ctx.lineTo(x + Math.cos(a) * d, y + Math.sin(a) * d); ctx.stroke(); } }
+
+  function frame(t) {
+    requestAnimationFrame(frame);
+    const w = canvas.clientWidth, h = canvas.clientHeight, dpr = Math.min(2, devicePixelRatio || 1);
+    if (!w || !h) return;
+    if (canvas.width !== Math.round(w * dpr) || canvas.height !== Math.round(h * dpr)) { canvas.width = Math.round(w * dpr); canvas.height = Math.round(h * dpr); }
+    let busy = !bodyKey;
+    for (const p of bands) {
+      const goal = frayed(p, now), at = shown.get(p.id), k = knitted.get(p.id);
+      if (Math.abs(goal - at) > .001) { shown.set(p.id, calm.matches ? goal : Math.abs(goal - at) < .008 ? goal : at + Math.sign(goal - at) * Math.max(.007, Math.abs(goal - at) * .05)); busy = true; }
+      if (k < 1) { knitted.set(p.id, calm.matches ? 1 : Math.min(1, k + .014)); busy = true; }
+    }
+    if (busy) { redraw(); bodyKey = 'ok'; }
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0); backdrop(w, h);
+    const small = w < 620, padT = small ? 150 : 128, padB = small ? 66 : 78, armW = 168;
+    const s = Math.min((w - 20) / (body.w + armW * 2), (h - padT - padB) / (body.h + 62)), ox = (w - body.w * s) / 2, oy = padT + 44 * s + Math.max(0, (h - padT - padB - (body.h + 62) * s) / 2);
+    view = { s, ox, oy };
+    ctx.translate(ox, oy); ctx.scale(s, s);
+    ctx.fillStyle = 'rgb(8 3 30 / .45)'; ctx.beginPath(); ctx.ellipse(body.w / 2, body.h + 20, body.w * .62, 15, 0, 0, 7); ctx.fill();
+    const breathe = calm.matches ? 0 : Math.sin(t / 1400) * .012;
+    for (const side of [-1, 1]) { ctx.save(); ctx.translate(side < 0 ? 20 : body.w - 20, 22); ctx.scale(side, 1); ctx.rotate(-.27 - breathe); ctx.drawImage(body.sleeve, -10, -4, SLEEVE * SX + 4, body.sh); pom(SLEEVE * SX / 2 - 10, body.sh + 3, 15, '#2ff3e0', side + 5); ctx.restore(); }
+    ctx.fillStyle = '#4b0f3f'; ctx.beginPath(); ctx.ellipse(body.w / 2, 4, 76, 36, 0, 0, 7); ctx.fill(); // inside of the collar
+    // Two googly eyes peer out of the neck.
+    const mx = (mouse[0] - ox) / s - body.w / 2, my = (mouse[1] - oy) / s, shut = !calm.matches && (t % 4700) < 130;
+    for (const e of [-1, 1]) { const ex = body.w / 2 + e * 27, ey = -8 + (e > 0 ? 3 : 0), a = Math.atan2(my - ey, mx - e * 27), r = e > 0 ? 27 : 24;
+      ctx.fillStyle = '#fff'; ctx.strokeStyle = '#2a1633'; ctx.lineWidth = 2.5; ctx.beginPath(); ctx.ellipse(ex, ey, r, shut ? 2 : r, 0, 0, 7); ctx.fill(); ctx.stroke();
+      if (!shut) { ctx.fillStyle = '#1a0d20'; ctx.beginPath(); ctx.arc(ex + Math.cos(a) * 10, ey + Math.sin(a) * 10, 11.5, 0, 7); ctx.fill(); ctx.fillStyle = '#fff'; ctx.beginPath(); ctx.arc(ex + Math.cos(a) * 10 - 4, ey + Math.sin(a) * 10 - 4, 3.2, 0, 7); ctx.fill(); } }
+    ctx.drawImage(body.main, 0, 0, body.w + 4, body.h + 6);
+    for (let k = 0; k <= 16; k++) { const a = Math.PI * k / 16; bulb(body.w / 2 + Math.cos(a) * 86, -2 + Math.sin(a) * 47, k, t); }
+    for (let k = 0; k < 9; k++) pom(20 + k * (body.w - 40) / 8, body.h + 5, 13, ['#e0218a', '#46d36a', '#ffe45c'][k % 3], k);
+    bands.forEach((p, i) => {
+      const y = (5 + i * BAND) * SY;
+      if (p.state === 'kept') for (let k = 0; k < 14; k++) for (const e of [0, 1]) bulb(18 + k * (body.w - 36) / 13, y + (e ? BAND * SY - 2 : 2), k + e * 2 + i, t);
+      if (p.id === lit) { ctx.strokeStyle = '#fff'; ctx.lineWidth = 3; ctx.setLineDash([9, 6]); ctx.strokeRect(-3, y - 1, body.w + 7, BAND * SY + 2); ctx.setLineDash([]); }
+    });
+    bands.forEach((p, i) => yarn(p, i, body.h + 24));
+  }
+  const at = (e) => { const r = canvas.getBoundingClientRect(), y = ((e.clientY - r.top - view.oy) / view.s) / SY - 5, x = (e.clientX - r.left - view.ox) / view.s; return x > 0 && x < body.w ? bands[Math.floor(y / BAND)] : null; };
+  addEventListener('pointermove', (e) => { const r = canvas.getBoundingClientRect(); mouse = [e.clientX - r.left, e.clientY - r.top]; });
+  canvas.addEventListener('click', (e) => { const p = view && at(e); if (p) onPick(p.id); });
+  requestAnimationFrame(frame);
+  return { set, light: (id) => { lit = id; } };
+}

@@ -1,0 +1,203 @@
+import http from 'node:http';
+import { createHmac, randomBytes, timingSafeEqual } from 'node:crypto';
+import { rmSync } from 'node:fs';
+import { readFile } from 'node:fs/promises';
+import { extname, join } from 'node:path';
+import * as agent from './lib/agent.js';
+import { attached, listen, speak } from './lib/partners.js';
+import { DIR, load, ownerKey, save } from './lib/store.js';
+import { MIME } from './lib/files.js';
+import { vault } from './lib/vault.js';
+import { HOUR } from './lib/when.js';
+
+const PORT = Number(process.env.PORT || 8080);
+const KEY = ownerKey();
+const OWNER = createHmac('sha256', KEY).update('owner-cookie').digest('base64url');
+const same = (a, b) => { const x = Buffer.from(String(a)), y = Buffer.from(b); return x.length === y.length && timingSafeEqual(x, y); };
+
+const mine = load();
+const mineVault = vault(join(DIR, 'files'), { maxBytes: 5_000_000 });
+const OWNER_CTX = { real: true, s: mine, vault: mineVault };
+// Visitors' files live only as long as their sandbox. Sandboxes are in memory,
+// so anything left on disk from before a restart belongs to nobody.
+const VISITORS = join(DIR, 'visitors');
+rmSync(VISITORS, { recursive: true, force: true });
+const VISITOR_FILES = 3, VISITOR_FILE_BYTES = 1_000_000;
+const sandboxes = new Map(); // visitor id -> { s, used, at, vault }
+const forget = (id) => { sandboxes.get(id)?.vault.clear(); sandboxes.delete(id); };
+// Visitors can reach the owner's model and speech connectors, so they are metered.
+const VISITOR_CALLS = 14, DAILY_CALLS = Number(process.env.DEMO_DAILY_CALLS || 400);
+let day = { on: '', n: 0 }, badKeys = { at: 0, n: 0 };
+
+function spend(ctx) {
+  if (ctx.real) return;
+  const on = new Date().toISOString().slice(0, 10);
+  if (day.on !== on) day = { on, n: 0 };
+  if (ctx.box.used >= VISITOR_CALLS || day.n >= DAILY_CALLS) throw fail(429, 'The sample sweater is worn out for now. Clone the repo and knit your own.');
+  ctx.box.used++; day.n++;
+}
+const fail = (status, message) => Object.assign(new Error(message), { status });
+const cookies = (req) => Object.fromEntries((req.headers.cookie || '').split(/;\s*/).filter(Boolean).map((c) => { const i = c.indexOf('='); return [c.slice(0, i), c.slice(i + 1)]; }));
+
+function who(req, res) {
+  const c = cookies(req);
+  if (c.owner && same(c.owner, OWNER)) return OWNER_CTX;
+  for (const [id, b] of sandboxes) if (Date.now() - b.at > 3 * HOUR) forget(id);
+  let box = sandboxes.get(c.guest);
+  if (!box) {
+    if (sandboxes.size >= 500) forget(sandboxes.keys().next().value);
+    const id = randomBytes(16).toString('base64url');
+    box = { s: agent.demo(), used: 0, at: 0, vault: vault(join(VISITORS, randomBytes(12).toString('hex')), { maxFiles: VISITOR_FILES, maxBytes: VISITOR_FILE_BYTES }) };
+    sandboxes.set(id, box);
+    setCookie(req, res, 'guest', id, 10_800);
+  }
+  box.at = Date.now();
+  return { real: false, s: box.s, box, vault: box.vault };
+}
+function setCookie(req, res, name, value, age) {
+  const secure = req.headers['x-forwarded-proto'] === 'https' ? '; Secure' : '';
+  res.setHeader('set-cookie', `${name}=${value}; Path=/; HttpOnly; SameSite=Strict; Max-Age=${age}${secure}`);
+}
+async function body(req, max) {
+  const parts = []; let n = 0;
+  for await (const c of req) { n += c.length; if (n > max) throw fail(413, 'That is too much yarn at once.'); parts.push(c); }
+  return Buffer.concat(parts);
+}
+async function json(req) {
+  if (!/^application\/json/.test(req.headers['content-type'] || '')) throw fail(415, 'Send JSON.');
+  let v; try { v = JSON.parse(await body(req, 64_000)); } catch (e) { throw e.status ? e : fail(400, 'That was not JSON.'); }
+  if (!v || typeof v !== 'object') throw fail(400, 'That was not JSON.');
+  return v;
+}
+// One thing at a time per sweater, so a tick and a click cannot interleave.
+const queues = new WeakMap();
+function inTurn(s, fn) {
+  const next = (queues.get(s) || Promise.resolve()).then(fn);
+  queues.set(s, next.catch(() => {}));
+  return next;
+}
+const view = async (ctx) => ({
+  real: ctx.real, now: agent.clock(ctx.s), shift: ctx.s.shift, say: ctx.s.say, me: ctx.s.me,
+  promises: ctx.s.promises, log: ctx.s.log.slice(0, 25), connectors: await attached(),
+  working: Object.fromEntries(ctx.s.promises.filter((p) => agent.progress.has(p.id)).map((p) => [p.id, agent.progress.get(p.id)])),
+  limits: ctx.real ? null : { files: VISITOR_FILES },
+});
+const finish = async (ctx) => { if (ctx.real) save(mine); return view(ctx); };
+
+async function api(req, res, path) {
+  if (req.method === 'POST' && req.headers['sec-fetch-site'] && !['same-origin', 'none'].includes(req.headers['sec-fetch-site'])) throw fail(403, 'Not from here.');
+  if (path === 'login' && req.method === 'POST') {
+    if (Date.now() - badKeys.at > 10 * 60_000) badKeys = { at: Date.now(), n: 0 };
+    if (badKeys.n >= 20) throw fail(429, 'Too many tries. Wait ten minutes.');
+    if (!same((await json(req)).key ?? '', KEY)) { badKeys.n++; throw fail(401, 'That key does not fit.'); }
+    setCookie(req, res, 'owner', OWNER, 30 * 86_400);
+    return { ok: true };
+  }
+  if (path === 'logout' && req.method === 'POST') { setCookie(req, res, 'owner', '', 0); return { ok: true }; }
+
+  const ctx = who(req, res), { s, real } = ctx;
+  if (req.method === 'GET') {
+    if (path === 'state') return view(ctx);
+    if (path === 'say') { // only ever speaks the sweater's own line
+      if (!s.say) throw fail(404, 'Nothing to say.');
+      spend(ctx);
+      const mp3 = await speak(s.say);
+      res.writeHead(200, { 'content-type': 'audio/mpeg', 'cache-control': 'no-store' }).end(mp3);
+      return;
+    }
+    const f = /^file\/([A-Za-z0-9_-]{22})$/.exec(path);
+    if (f) {
+      // Only files this sweater made can be found, so one visitor can never
+      // fetch another's, or the owner's.
+      const file = s.promises.map((p) => p.draft?.file).find((x) => x?.id === f[1]);
+      const buf = file && ctx.vault.get(file.id);
+      if (!buf) throw fail(404, 'That file has unravelled.');
+      res.writeHead(200, { 'content-type': MIME[file.ext], 'content-length': buf.length, 'cache-control': 'private, no-store',
+        'content-disposition': `attachment; filename="${file.name.replace(/[^ -~]|"/g, '_')}"; filename*=UTF-8''${encodeURIComponent(file.name)}` }).end(buf);
+      return;
+    }
+    throw fail(404, 'No such thread.');
+  }
+  if (req.method !== 'POST') throw fail(405, 'No.');
+
+  if (path === 'voice') {
+    const type = (req.headers['content-type'] || '').split(';')[0];
+    if (!/^(audio\/[\w.+-]+|video\/webm)$/.test(type)) throw fail(415, 'Send audio.');
+    const audio = await body(req, 6_000_000);
+    if (audio.length < 1000) throw fail(400, 'I did not catch that. Hold on a little longer.');
+    spend(ctx);
+    const text = await listen(audio, type);
+    if (!text) throw fail(422, 'I heard nothing. Try again, closer to the wool.');
+    return { text };
+  }
+  const b = await json(req);
+  if (Number.isFinite(b.tz) && Math.abs(b.tz) <= 900) s.tz = b.tz;
+
+  if (path === 'tell') {
+    const text = typeof b.text === 'string' ? b.text.trim() : '';
+    if (!text) throw fail(400, 'Tell me something first.');
+    if (text.length > 12_000) throw fail(413, 'That is a very long chat. Paste the last part.');
+    if (!real && s.promises.length > 30) throw fail(429, 'This sample sweater is long enough.');
+    if (typeof b.me === 'string') s.me = b.me.trim().slice(0, 40);
+    spend(ctx);
+    return inTurn(s, async () => { await agent.tell(s, text, ctx); return finish(ctx); });
+  }
+  if (path === 'skip') {
+    if (real) throw fail(403, 'Real time only moves at real speed.');
+    if (s.shift > 30 * 24 * HOUR) throw fail(400, 'That is far enough into the future.');
+    spend(ctx);
+    return inTurn(s, async () => { s.shift += 24 * HOUR; agent.log(s, 'A day went by. I woke up and checked.'); await agent.tick(s, ctx, 2); return finish(ctx); });
+  }
+  if (path === 'reset') { if (real) throw fail(403, 'Not on the real one.'); ctx.vault.clear(); ctx.box.s = agent.demo(s.tz); ctx.s = ctx.box.s; return view(ctx); }
+  if (path === 'tick') { spend(ctx); return inTurn(s, async () => { await agent.tick(s, ctx, 4); return finish(ctx); }); }
+
+  const m = /^promise\/([\w-]{36})\/(keep|move|drop|remove|work)$/.exec(path);
+  if (!m) throw fail(404, 'No such thread.');
+  if (m[2] === 'work') spend(ctx);
+  return inTurn(s, async () => {
+    const p = s.promises.find((x) => x.id === m[1]);
+    if (!p) throw fail(404, 'That promise is gone.');
+    if (m[2] === 'work') await agent.work(s, p, ctx);
+    else try { agent.settle(s, p, m[2], Number(b.due), ctx); } catch (e) { throw fail(400, e.message); }
+    return finish(ctx);
+  });
+}
+
+const TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.svg': 'image/svg+xml', '.png': 'image/png', '.woff2': 'font/woff2' };
+const CSP = "default-src 'self'; style-src 'self'; media-src 'self' blob:; img-src 'self' data:; frame-ancestors 'none'; base-uri 'none'";
+
+export const server = http.createServer(async (req, res) => {
+  const path = new URL(req.url, 'http://x').pathname;
+  res.setHeader('x-content-type-options', 'nosniff');
+  try {
+    if (path === '/healthz') return res.end('warm');
+    if (path.startsWith('/api/')) {
+      const out = await api(req, res, path.slice(5));
+      if (!res.headersSent) res.writeHead(200, { 'content-type': 'application/json', 'cache-control': 'no-store' }).end(JSON.stringify(out));
+      return;
+    }
+    const name = path === '/' ? 'index.html' : path.slice(1);
+    if (!/^[\w-]+\.\w+$/.test(name)) throw fail(404, 'Nothing here but lint.');
+    const file = await readFile(new URL(`./public/${name}`, import.meta.url)).catch(() => { throw fail(404, 'Nothing here but lint.'); });
+    res.writeHead(200, { 'content-type': TYPES[extname(name)] || 'application/octet-stream', 'content-security-policy': CSP, 'cache-control': 'no-cache' }).end(file);
+  } catch (e) {
+    if (!e.status || e.status >= 500 || /answered/.test(e.message)) console.error('[server]', path, e.message);
+    const known = e.status && !/answered/.test(e.message);
+    if (!res.headersSent) res.writeHead(known ? e.status : 502, { 'content-type': 'application/json' });
+    res.end(JSON.stringify({ error: known ? e.message : 'A service I lean on did not answer. Nothing was lost, try again.' }));
+  }
+});
+
+// The heartbeat. A Sprite sleeps between uses; a scheduled automation wakes it,
+// this timer notices time has passed, and the sweater gets on with it.
+let ticking = false;
+async function heartbeat() {
+  if (ticking || Date.now() - mine.lastTick < 25 * 60_000 || !mine.promises.some(agent.isOpen)) return;
+  ticking = true;
+  try { await inTurn(mine, async () => { await agent.tick(mine, OWNER_CTX, 4); save(mine); }); }
+  catch (e) { console.error('[heartbeat]', e.message); }
+  finally { ticking = false; }
+}
+setInterval(heartbeat, 20_000).unref();
+
+server.listen(PORT, () => { console.log(`Loose Ends is being worn on :${server.address().port}`); heartbeat(); });

@@ -1,0 +1,133 @@
+import { COLORS, mount } from '/sweater.js';
+const $ = (id) => document.getElementById(id);
+const el = (tag, cls, text) => { const n = document.createElement(tag); if (cls) n.className = cls; if (text !== undefined) n.textContent = text; return n; };
+const tz = new Date().getTimezoneOffset();
+let state = null, got = 0, open = null, moving = null, first = true, busy = false;
+const sweater = mount($('sweater'), (id) => { open = open === id ? null : id; sweater.light(open); paint(); document.getElementById(`p-${id}`)?.scrollIntoView({ block: 'center', behavior: 'smooth' }); });
+
+async function api(path, data, raw) {
+  const r = await fetch(`/api/${path}`, data === undefined ? {} : raw ? { method: 'POST', body: data, headers: { 'content-type': data.type } }
+    : { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ ...data, tz }) });
+  const out = await r.json().catch(() => ({}));
+  if (!r.ok) throw new Error(out.error || 'That did not work. Try again.');
+  return out;
+}
+async function run(button, path, data) {
+  if (busy) return; busy = true;
+  const label = button?.textContent; if (button) { button.disabled = true; button.textContent = 'Knitting…'; }
+  $('error').textContent = '';
+  try { take(await api(path, data)); return true; } catch (e) { $('error').textContent = e.message; $('error').scrollIntoView({ block: 'nearest' }); return false; }
+  finally { busy = false; if (button) { button.disabled = false; button.textContent = label; } }
+}
+function take(s) { state = s; got = Date.now(); sweater.set(s.promises, s.now, first); first = false; paint(); }
+const now = () => state.now + Date.now() - got;
+const fmt = (ms, o) => new Date(ms).toLocaleString([], o);
+function when(p) {
+  const d = p.due - now(), h = Math.abs(d) / 3.6e6, span = h < 1 ? 'under an hour' : h < 48 ? `${Math.round(h)} hours` : `${Math.round(h / 24)} days`;
+  return d < 0 ? `${span} late` : `Due in ${span}, ${fmt(p.due, { weekday: 'short', hour: 'numeric', minute: '2-digit' })}`;
+}
+function button(text, fn, cls) { const b = el('button', cls, text); b.type = 'button'; b.onclick = () => fn(b); return b; }
+
+function row(p) {
+  const li = el('li', p.id === open ? 'lit' : ''); li.id = `p-${p.id}`;
+  const what = el('p', 'what'), sw = el('i'); sw.style.background = COLORS[p.color % COLORS.length][0]; what.append(sw, el('span', '', p.what)); li.append(what);
+  if (p.state !== 'open') { li.append(el('p', 'due', p.state === 'kept' ? (p.closed > p.due ? 'Kept, a bit late' : 'Kept') : 'Let go')); return li; }
+  li.append(el('p', now() > p.due ? 'due late' : 'due', `${p.who ? `To ${p.who}. ` : ''}${when(p)}${p.guessed ? ". You never said when, so I picked" : ''}`));
+  if (p.record) li.append(el('p', 'note', p.record));
+  const acts = el('div', 'acts'), go = (a) => (b) => run(b, `promise/${p.id}/${a}`, {});
+  acts.append(button('Kept it', go('keep'), 'main'));
+  acts.append(p.draft ? button(p.id === open ? 'Hide the work' : 'See the work', () => { open = open === p.id ? null : p.id; sweater.light(open); paint(); })
+    : button('Do it for me', (b) => doWork(b, p)));
+  acts.append(button('Move it', () => { moving = moving === p.id ? null : p.id; paint(); }), button('Let it go', go('drop')), button('Not a promise', go('remove')));
+  li.append(acts);
+  if (moving === p.id) {
+    const f = el('form', 'move'), i = el('input'); i.type = 'datetime-local'; i.required = true; i.setAttribute('aria-label', 'New time');
+    i.value = new Date(Math.max(p.due, now()) + 864e5 - tz * 6e4).toISOString().slice(0, 16);
+    f.append(i, el('button', '', 'Darn it')); f.onsubmit = (e) => { e.preventDefault(); const due = new Date(i.value).getTime(); moving = null; run(f.querySelector('button'), `promise/${p.id}/move`, { due }); }; li.append(f);
+  }
+  if (p.draft && p.id === open) li.append(work(p));
+  return li;
+}
+const KIND = { slides: 'Slides', document: 'Document', spreadsheet: 'Spreadsheet' };
+function work(p) {
+  const d = el('div', 'draft'), f = p.draft.file;
+  if (f) {
+    const card = el('div', 'file'), head = el('p', 'fname');
+    head.append(el('b', `tag ${f.ext}`, f.ext.toUpperCase()), el('span', '', f.name), el('small', '', `${KIND[f.kind]}, ${Math.max(1, Math.round(f.size / 1024))} KB`));
+    card.append(head);
+    if (f.preview.table) {
+      const t = el('table'), tr = el('tr');
+      tr.append(...f.preview.table.columns.map((c) => el('th', '', c))); t.append(tr);
+      for (const r of f.preview.table.rows) { const row = el('tr'); row.append(...r.map((c) => el('td', /^\[.*\]$/.test(c) ? 'gap' : '', c))); t.append(row); }
+      card.append(t);
+      if (f.preview.more) card.append(el('p', 'dim', `and ${f.preview.more} more rows`));
+    } else {
+      const ol = el('ul', 'outline'); ol.append(...f.preview.lines.map((l) => el('li', '', l))); card.append(ol);
+      if (f.preview.first) card.append(el('p', 'dim', f.preview.first));
+    }
+    const acts = el('p', 'getit'), a = el('a', 'download', `Download .${f.ext}`);
+    a.href = `/api/file/${f.id}`; a.setAttribute('download', f.name); acts.append(a);
+    if (p.draft.box) { const b = el('a', '', 'Open in Box'); b.href = p.draft.box; b.target = '_blank'; b.rel = 'noopener'; acts.append(b); }
+    card.append(acts); d.append(card);
+  }
+  if (p.draft.gaps?.length) {
+    const g = el('div', 'needs'); g.append(el('b', '', 'Needs you'));
+    const ul = el('ul'); ul.append(...p.draft.gaps.map((x) => el('li', '', x))); g.append(ul, el('p', '', 'Only you know these. They are highlighted in yellow.')); d.append(g);
+  }
+  if (p.draft.fellBack) d.append(el('p', 'fell', `I could not make a file: ${p.draft.fellBack}. Here is a message instead.`));
+  if (p.draft.text) { if (f) d.append(el('p', 'dim', 'To send with it:')); d.append(el('pre', '', p.draft.text)); }
+  const foot = el('p');
+  foot.append(el('span', '', p.draft.by === 'model' ? 'Check it before you send it.' : 'A plain template. Attach a model and I write the real thing.'));
+  if (p.draft.text) foot.append(button('Copy', async (b) => { await navigator.clipboard.writeText(p.draft.text); b.textContent = 'Copied'; }));
+  if (!f && p.draft.box) { const a = el('a', '', 'Open in Box'); a.href = p.draft.box; a.target = '_blank'; a.rel = 'noopener'; foot.append(a); }
+  foot.append(button('Do it again', (b) => doWork(b, p)));
+  d.append(foot);
+  return d;
+}
+// The sweater narrates while it works: the server reports each step.
+async function doWork(b, p) {
+  const watch = setInterval(() => api('state').then((s) => { const line = s.working?.[p.id]; if (line) { $('say').textContent = line; b.textContent = 'Working…'; } }).catch(() => {}), 1200);
+  try { if (await run(b, `promise/${p.id}/work`, {})) { open = p.id; sweater.light(open); paint(); } } finally { clearInterval(watch); }
+}
+function paint() {
+  const s = state, live = s.promises.filter((p) => p.state === 'open').sort((a, b) => a.due - b.due), done = s.promises.filter((p) => p.state !== 'open').reverse(), late = live.filter((p) => p.due < now()).length;
+  $('say').textContent = s.say || 'I am bare wool. Promise somebody something.'; $('speak').hidden = !s.say;
+  $('count').textContent = live.length ? `${live.length} on the needles${late ? `, ${late} unravelling` : ''}` : 'Nothing on the needles';
+  $('list').replaceChildren(...live.map(row));
+  $('settled').hidden = !done.length; $('settled').querySelector('summary').textContent = `${done.length} finished`; $('settled').querySelector('ol').replaceChildren(...done.map(row));
+  $('log').replaceChildren(...s.log.map((l) => { const li = el('li'), t = el('time', '', fmt(l.at, { weekday: 'short', hour: 'numeric', minute: '2-digit' })), d = el('div', '', l.text); if (l.via) d.append(' ', el('span', '', `(${l.via})`)); li.append(t, d); return li; }));
+  $('wool').replaceChildren(...[['Brain', 'openrouter', 'OpenRouter', 'pattern matching'], ['Ears and voice', 'deepgram', 'Deepgram', 'typing, browser voice'], ['Filing', 'box', 'Box', 'kept on this Sprite'], ['Long memory', 'pinecone', 'Pinecone', 'matching names']]
+    .map(([job, k, on, off]) => { const li = el('li'); li.append(el('span', '', job), el('b', s.connectors[k] ? '' : 'off', s.connectors[k] ? (s.real || k === 'openrouter' || k === 'deepgram' ? `${on}, via connector` : `${on}, owner only`) : off)); return li; }));
+  $('mode').textContent = s.real ? 'This is your sweater. 100% guilt, do not tumble dry.' : 'This is a sample to play with. Do not put anything private in it.';
+  $('mic').hidden = !(s.connectors.deepgram && navigator.mediaDevices && window.MediaRecorder);
+  $('time').hidden = s.real; $('login').hidden = s.real; $('logout').hidden = !s.real;
+  $('clock').textContent = fmt(now(), { weekday: 'long', day: 'numeric', month: 'short' });
+  if (document.activeElement !== $('me') && s.me) $('me').value = s.me;
+}
+
+$('tell').onsubmit = async (e) => { e.preventDefault(); if (await run($('knit'), 'tell', { text: $('text').value, me: $('me').value })) $('text').value = ''; };
+$('text').onkeydown = (e) => { if (e.key === 'Enter' && (e.metaKey || e.ctrlKey)) $('tell').requestSubmit(); };
+$('skip').onclick = () => run($('skip'), 'skip', {});
+$('reset').onclick = () => { first = true; open = null; sweater.light(null); run(null, 'reset', {}); };
+$('login').onsubmit = async (e) => { e.preventDefault(); try { await api('login', { key: $('key').value }); location.reload(); } catch (x) { $('error').textContent = x.message; $('error').scrollIntoView({ block: 'center' }); } };
+$('logout').onclick = async () => { await api('logout', {}); location.reload(); };
+
+let playing = null;
+$('speak').onclick = async () => {
+  playing?.pause(); speechSynthesis?.cancel();
+  if (state.connectors.deepgram) try { const r = await fetch('/api/say'); if (r.ok) { playing = new Audio(URL.createObjectURL(await r.blob())); await playing.play(); return; } } catch { /* fall through to the browser voice */ }
+  const u = new SpeechSynthesisUtterance(state.say); u.pitch = .5; u.rate = .95; speechSynthesis.speak(u);
+};
+let rec = null;
+$('mic').onclick = async () => {
+  if (rec) { rec.stop(); return; }
+  let stream; try { stream = await navigator.mediaDevices.getUserMedia({ audio: true }); } catch { $('error').textContent = 'Your browser would not let me use the microphone.'; return; }
+  const bits = []; rec = new MediaRecorder(stream); rec.ondataavailable = (e) => bits.push(e.data);
+  const stop = setTimeout(() => rec?.stop(), 60_000);
+  rec.onstop = async () => { clearTimeout(stop); stream.getTracks().forEach((t) => t.stop()); const type = rec.mimeType.split(';')[0] || 'audio/webm'; rec = null; $('mic').textContent = 'Listening back…'; $('mic').setAttribute('aria-pressed', 'false');
+    try { $('text').value = (await api('voice', new Blob(bits, { type }), true)).text; $('tell').requestSubmit(); } catch (e) { $('error').textContent = e.message; } $('mic').textContent = 'Say it'; };
+  rec.start(); $('mic').textContent = 'Stop'; $('mic').setAttribute('aria-pressed', 'true');
+};
+const refresh = () => { if (!busy && moving === null && !document.hidden) api('state').then(take).catch(() => {}); };
+setInterval(refresh, 90_000); document.addEventListener('visibilitychange', refresh);
+api('state').then(take).catch((e) => { $('error').textContent = e.message; });
