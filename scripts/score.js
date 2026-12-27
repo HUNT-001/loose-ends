@@ -2,7 +2,7 @@
 // npm run score -- --words   without a model, the pattern-matching fallback
 // Marks the agent against test/score-cases.js and prints a table for the
 // README. Uses about 30 model requests.
-import { extract, extractLocally, hasBrain, lookUp } from '../lib/brain.js';
+import { extract, extractLocally, hasBrain, lookUp, used } from '../lib/brain.js';
 import { fillGaps, slotsOf } from '../lib/fill.js';
 import { sampleLibrary } from '../lib/library.js';
 import { fromWall } from '../lib/when.js';
@@ -36,6 +36,6 @@ if (model) {
   }
   rows.push(['Gaps filled correctly from files', `${right} of ${can}`], ['Unanswerable gaps left alone', `${kept} of ${GAPS.length - can}`], ['Gaps filled wrongly', String(wrong)]);
 }
-console.log(`\n| ${model ? `With the model (${process.env.LOOSE_ENDS_MODEL || 'openrouter/free'})` : 'Without a model'}, ${MESSAGES.length} messages | |\n|---|---|\n${rows.map((r) => `| ${r[0]} | ${r[1]} |`).join('\n')}`);
+console.log(`\n| ${model ? `With the model (${[...used.keys()].join(', ')})` : 'Without a model'}, ${MESSAGES.length} messages | |\n|---|---|\n${rows.map((r) => `| ${r[0]} | ${r[1]} |`).join('\n')}`);
 if (fellBack) console.log(`\nCareful: the model did not answer ${fellBack} times and patterns were used instead, so this is not a clean score.`);
 if (misses.length) console.log(`\nWhat went wrong:\n${misses.map((m) => `- ${m}`).join('\n')}`);

@@ -5,6 +5,7 @@
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import * as agent from '../lib/agent.js';
+import { used } from '../lib/brain.js';
 import { DIR } from '../lib/store.js';
 import { boxLibrary } from '../lib/library.js';
 import { vault } from '../lib/vault.js';
@@ -42,5 +43,6 @@ for (const [what, who, quote] of PROMISES) {
   } else console.log(`X  no file. ${d?.fellBack ? `Fell back: ${d.fellBack}` : 'The model chose a message or did not answer.'}\n   ${(d?.text || '').slice(0, 300)}`);
 }
 console.log('\nLog:'); for (const l of s.log.reverse()) console.log(`   ${l.text}${l.via ? ` (${l.via})` : ''}`);
-console.log(`\n${ok} of ${PROMISES.length} files made.`);
+console.log(`\nAnswered by: ${[...used].map(([m, n]) => `${m} (${n})`).join(', ') || 'no model'}`);
+console.log(`${ok} of ${PROMISES.length} files made.`);
 process.exit(ok === PROMISES.length ? 0 : 1);

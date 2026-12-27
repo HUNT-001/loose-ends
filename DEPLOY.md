@@ -44,14 +44,14 @@ Needs flyctl 0.5.34 or later. Replace `ORG` with your organization.
 
 | Variable | Default |
 |---|---|
-| `LOOSE_ENDS_MODEL` | `openrouter/free` |
+| `LOOSE_ENDS_MODEL` | three strong free models, tried in order. Up to 3, separated by commas |
 | `DEEPGRAM_VOICE` | `aura-2-thalia-en` |
 | `DEMO_DAILY_CALLS` | `400`, shared by all visitors |
 | `PINECONE_INDEX` | `loose-ends` |
 | `BOX_UPLOAD_PATH` | found by trying |
 | `BOX_GATEWAY_URL` and friends | discovered |
 
-`openrouter/free` costs nothing but allows only 50 requests a day until the account has bought $10 of credit, and visitors share that. When it runs out the app falls back to pattern matching. Set a paid model for judging week if you can.
+The free models cost nothing but allow only 50 requests a day in total until the account has bought $10 of credit, and visitors share that. When it runs out the app falls back to pattern matching. Set a paid model for judging week if you can. Avoid `openrouter/free`: it picks at random and may choose a tiny model.
 
 Pass them to `service register` with `--env KEY=VALUE`.
 
