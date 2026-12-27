@@ -1,6 +1,6 @@
 // A stand-in for the Sprites gateway: same discovery and paths, canned answers.
 import http from 'node:http';
-export function fakeGateway(reply) {
+export function fakeGateway(reply, library = {}) {
   const seen = [];
   const server = http.createServer(async (req, res) => {
     const parts = []; for await (const c of req) parts.push(c);
@@ -14,10 +14,14 @@ export function fakeGateway(reply) {
     if (path.includes('/v1/listen')) return send(200, { results: { channels: [{ alternatives: [{ transcript: "I'll call Sam tomorrow" }] }] } });
     if (path.includes('/v1/speak')) return res.writeHead(200, { 'content-type': 'audio/mpeg' }).end('mp3mp3');
     if (path === '/box/conn_1/2.0/folders') return send(409, {});
-    if (path.startsWith('/box/conn_1/2.0/folders/0/items')) return send(200, { entries: [{ type: 'folder', name: 'Loose Ends', id: '77' }] });
+    if (path.startsWith('/box/conn_1/2.0/folders/0/items')) return send(200, { entries: [{ type: 'folder', name: 'Loose Ends', id: '77' }, { type: 'folder', name: 'Loose Ends Library', id: '88' }] });
+    if (path.startsWith('/box/conn_1/2.0/folders/88/items')) return send(200, { entries: Object.entries(library).map(([id, f]) => ({ type: 'file', id, name: f.name, etag: f.etag || '0', size: f.data.length })) });
+    const dl = /^\/box\/conn_1\/2\.0\/files\/(\w+)\/content$/.exec(path);
+    if (dl && req.method === 'GET') return library[dl[1]] ? res.writeHead(200).end(library[dl[1]].data) : send(404, {});
     if (path === '/box/conn_1/2.0/files/content') return send(403, { error: 'endpoint is not supported' });
     if (path === '/box/conn_1/api/2.0/files/content') return send(201, { entries: [{ id: '99' }] });
-    if (path.endsWith('/embed')) return send(200, { data: [{ values: [1, 0] }] });
+    if (path.endsWith('/embed')) return send(200, { data: JSON.parse(body).inputs.map(() => ({ values: [1, 0] })) });
+    if (path.endsWith('/query') && JSON.parse(body).namespace === 'library') return send(200, { matches: [] });
     if (path.endsWith('/query')) return send(200, { matches: [{ id: 'old', score: .95, metadata: { what: 'Send Priya notes', who: 'Priya', state: 'dropped', moves: 0, daysLate: 0 } }] });
     return send(200, {});
   });

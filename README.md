@@ -11,7 +11,9 @@ I built it for Fly.io Hack-mas 2026.
 ## What it does
 
 - **Finds promises** in speech, a sentence or a pasted chat. Only yours, never the other person's. The model has to quote the exact words that prove each one, and if the quote is not in your text the promise is thrown out.
-- **Does the work.** Within a day of the deadline it writes the message, outline or checklist without being asked. If you are already late it writes the honest note instead. It never sends anything. You do.
+- **Does the work.** Within a day of the deadline it makes the real thing without being asked: a PowerPoint deck, a Word document, an Excel sheet with working totals, or a message. If you are already late it writes the honest note instead. It never sends anything. You do.
+- **Fills the gaps from your own files.** It searches one Box folder, `Loose Ends Library`, and only fills a gap if it can quote the line the answer came from. Prices and percentages get the same check. The quote and file are shown next to the work. If your files don't say, the gap stays, in yellow.
+- **Shows its steps.** Each step is a knitted row: what it read, chose, looked up, built and checked, including the tries it threw away.
 - **Remembers your record.** Promise Priya something after dropping the last one and it says so.
 - **Wears the truth.** Kept bands light up. Moved deadlines leave a darning patch for good. Broken ones unravel over three days.
 
@@ -27,20 +29,31 @@ I built it for Fly.io Hack-mas 2026.
 |---|---|---|
 | OpenRouter | Finds promises, writes the drafts | Pattern matching and plain templates |
 | Deepgram | Hears you, and speaks as the sweater | Typing, and the browser's voice |
-| Box | Files each finished draft in a `Loose Ends` folder | Drafts stay on the Sprite |
-| Pinecone | Finds similar past promises by meaning | Matches names and words |
+| Box | Reads the `Loose Ends Library` folder to fill gaps. Files finished work in `Loose Ends` | Gaps stay gaps, and work stays on the Sprite |
+| Pinecone | Searches your files, and your past promises, by meaning | Matches words |
 
 Each is optional and is discovered at runtime. The care label in the app says which are really attached.
 
+## How a gap gets filled
+
+1. Files are cut into passages. Each is indexed twice: by meaning in Pinecone, and by exact words on the Sprite. The two rankings are merged.
+2. The best passages for the promise go to the model before it plans.
+3. Whatever is still missing is searched for again, one gap at a time.
+4. The model must return the passage, an exact quote and the value. Code checks that the quote is in the file and the value is in the quote. If either fails, the gap stays.
+5. The file is built by code, opened again and checked before anyone sees it.
+
+`npm run score` marks the agent on 25 hand-labelled messages and 10 gaps, 4 of which have no answer in the files.
+
 ## Visitors and owners
 
-The public URL shows a sample sweater. Every visitor gets a private sandbox with a **Skip a day** button, and is limited in how many calls they can make. Visitors never reach the owner's promises, Box or Pinecone. The owner signs in with a key made on first boot.
+The public URL shows a sample sweater. Every visitor gets a private sandbox, three made-up files to search, and a **Skip a day** button, and is limited in how many calls they can make. Visitors never reach the owner's promises, files, Box or Pinecone. The owner signs in with a key made on first boot.
 
 ## Run it
 
-Node 20 or later, no dependencies.
+Node 22 or later.
 
 ```sh
+npm ci
 npm start     # http://localhost:8080
 npm test
 ```

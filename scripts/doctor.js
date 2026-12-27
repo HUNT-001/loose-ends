@@ -1,15 +1,21 @@
 // Run inside the Sprite: node scripts/doctor.js
 // Tries each connector for real and says exactly what is wrong.
 import { complete } from '../lib/brain.js';
-import { connectors } from '../lib/gateway.js';
-import { fileAway, recall, remember, speak } from '../lib/partners.js';
+import { call, connectors } from '../lib/gateway.js';
+import { fileAway, learn, nearest, recall, remember, speak, unlearn } from '../lib/partners.js';
 
 const found = await connectors(true);
 const tests = {
   openrouter: async () => (await complete({ max_tokens: 500, messages: [{ role: 'user', content: 'Say: warm' }] })).model,
   deepgram: async () => `${(await speak('Loose ends.')).length} bytes of speech`,
-  box: () => fileAway(`doctor ${Date.now()}.md`, 'The sweater can reach Box.'),
-  pinecone: async () => { const p = { id: 'doctor', what: 'Test the wool', who: '', state: 'kept', moves: 0, due: 0, closed: 0 }; await remember(p); await recall(p); return 'wrote and read a memory'; },
+  box: async () => {
+    const said = 'The sweater can reach Box.', url = await fileAway(`doctor ${Date.now()}.md`, said);
+    try {
+      const back = await (await call('box', `/2.0/files/${url.split('/').pop()}/content`, { method: 'GET' })).text();
+      return `wrote ${url}, ${back === said ? 'and read it back' : 'but what came back was different'}`;
+    } catch (e) { throw new Error(`wrote ${url}, but could not read it back, so the library will not work: ${e.message}`); }
+  },
+  pinecone: async () => { const p = { id: 'doctor', what: 'Test the wool', who: '', state: 'kept', moves: 0, due: 0, closed: 0 }; await remember(p); await recall(p); await learn([{ id: 'doctor', file: 'doctor', text: 'Test the wool' }]); await new Promise((r) => setTimeout(r, 5000)); const near = await nearest('wool test', 3); await unlearn(['doctor']); return `wrote and read a memory; file search ${near.includes('doctor') ? 'works' : 'did not find its test passage yet (new entries can take a while)'}`; },
 };
 let ok = 0;
 for (const [name, test] of Object.entries(tests)) {

@@ -7,6 +7,7 @@ import * as agent from './lib/agent.js';
 import { attached, listen, speak } from './lib/partners.js';
 import { DIR, load, ownerKey, save } from './lib/store.js';
 import { MIME } from './lib/files.js';
+import { boxLibrary, sampleLibrary } from './lib/library.js';
 import { vault } from './lib/vault.js';
 import { HOUR } from './lib/when.js';
 
@@ -17,7 +18,7 @@ const same = (a, b) => { const x = Buffer.from(String(a)), y = Buffer.from(b); r
 
 const mine = load();
 const mineVault = vault(join(DIR, 'files'), { maxBytes: 5_000_000 });
-const OWNER_CTX = { real: true, s: mine, vault: mineVault };
+const OWNER_CTX = { real: true, s: mine, vault: mineVault, library: boxLibrary(DIR) };
 // Visitors' files live only as long as their sandbox. Sandboxes are in memory,
 // so anything left on disk from before a restart belongs to nobody.
 const VISITORS = join(DIR, 'visitors');
@@ -52,7 +53,7 @@ function who(req, res) {
     setCookie(req, res, 'guest', id, 10_800);
   }
   box.at = Date.now();
-  return { real: false, s: box.s, box, vault: box.vault };
+  return { real: false, s: box.s, box, vault: box.vault, library: sampleLibrary };
 }
 function setCookie(req, res, name, value, age) {
   const secure = req.headers['x-forwarded-proto'] === 'https' ? '; Secure' : '';
@@ -80,6 +81,7 @@ const view = async (ctx) => ({
   real: ctx.real, now: agent.clock(ctx.s), shift: ctx.s.shift, say: ctx.s.say, me: ctx.s.me,
   promises: ctx.s.promises, log: ctx.s.log.slice(0, 25), connectors: await attached(),
   working: Object.fromEntries(ctx.s.promises.filter((p) => agent.progress.has(p.id)).map((p) => [p.id, agent.progress.get(p.id)])),
+  library: ctx.library.names(),
   limits: ctx.real ? null : { files: VISITOR_FILES },
 });
 const finish = async (ctx) => { if (ctx.real) save(mine); return view(ctx); };
@@ -97,7 +99,7 @@ async function api(req, res, path) {
 
   const ctx = who(req, res), { s, real } = ctx;
   if (req.method === 'GET') {
-    if (path === 'state') return view(ctx);
+    if (path === 'state') { if (real) ctx.library.sync(); return view(ctx); }
     if (path === 'say') { // only ever speaks the sweater's own line
       if (!s.say) throw fail(404, 'Nothing to say.');
       spend(ctx);
@@ -163,7 +165,7 @@ async function api(req, res, path) {
   });
 }
 
-const TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.svg': 'image/svg+xml', '.png': 'image/png', '.woff2': 'font/woff2' };
+const TYPES = { '.txt': 'text/plain; charset=utf-8', '.csv': 'text/plain; charset=utf-8', '.md': 'text/plain; charset=utf-8', '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.svg': 'image/svg+xml', '.png': 'image/png', '.woff2': 'font/woff2' };
 const CSP = "default-src 'self'; style-src 'self'; media-src 'self' blob:; img-src 'self' data:; frame-ancestors 'none'; base-uri 'none'";
 
 export const server = http.createServer(async (req, res) => {

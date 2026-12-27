@@ -48,6 +48,12 @@ function row(p) {
   if (p.draft && p.id === open) li.append(work(p));
   return li;
 }
+// One link of the chain: a finished step, drawn as a knitted row.
+function link(s) {
+  const li = el('li', s.ok ? '' : 'bad'); li.append(el('b', '', s.name)); if (s.detail) li.append(' ', el('span', '', s.detail));
+  li.append(' ', el('small', '', `${(s.at / 1000).toFixed(1)}s`)); return li;
+}
+const toFile = (x) => { const a = el('a', '', x.file); a.href = x.url; a.target = '_blank'; a.rel = 'noopener'; return a; };
 const KIND = { slides: 'Slides', document: 'Document', spreadsheet: 'Spreadsheet' };
 function work(p) {
   const d = el('div', 'draft'), f = p.draft.file;
@@ -70,6 +76,11 @@ function work(p) {
     if (p.draft.box) { const b = el('a', '', 'Open in Box'); b.href = p.draft.box; b.target = '_blank'; b.rel = 'noopener'; acts.append(b); }
     card.append(acts); d.append(card);
   }
+  if (p.draft.sources?.length) {
+    const g = el('div', 'proof'); g.append(el('b', '', 'Found in your files'));
+    const ul = el('ul'); ul.append(...p.draft.sources.map((x) => { const li = el('li'), q = el('q', '', x.quote); li.append(el('b', '', x.value), ` ${x.name}, from `, toFile(x), x.where ? `, ${x.where}: ` : ': ', q); return li; }));
+    g.append(ul); d.append(g);
+  } else if (p.draft.from?.length) { const g = el('p', 'dim', 'Built from '); p.draft.from.forEach((x, i) => g.append(i ? ', ' : '', toFile(x))); d.append(g); }
   if (p.draft.gaps?.length) {
     const g = el('div', 'needs'); g.append(el('b', '', 'Needs you'));
     const ul = el('ul'); ul.append(...p.draft.gaps.map((x) => el('li', '', x))); g.append(ul, el('p', '', 'Only you know these. They are highlighted in yellow.')); d.append(g);
@@ -82,12 +93,15 @@ function work(p) {
   if (!f && p.draft.box) { const a = el('a', '', 'Open in Box'); a.href = p.draft.box; a.target = '_blank'; a.rel = 'noopener'; foot.append(a); }
   foot.append(button('Do it again', (b) => doWork(b, p)));
   d.append(foot);
+  if (p.draft.steps?.length) { const h = el('details', 'how'), ol = el('ol', 'chain'); ol.append(...p.draft.steps.map(link)); h.append(el('summary', '', 'How I did this'), ol); d.append(h); }
   return d;
 }
 // The sweater narrates while it works: the server reports each step.
 async function doWork(b, p) {
-  const watch = setInterval(() => api('state').then((s) => { const line = s.working?.[p.id]; if (line) { $('say').textContent = line; b.textContent = 'Working…'; } }).catch(() => {}), 1200);
-  try { if (await run(b, `promise/${p.id}/work`, {})) { open = p.id; sweater.light(open); paint(); } } finally { clearInterval(watch); }
+  const live = el('ol', 'chain live'); live.setAttribute('aria-live', 'polite'); live.append(el('li', 'now', 'Picking up the needles'));
+  document.getElementById(`p-${p.id}`)?.append(live);
+  const watch = setInterval(() => api('state').then((s) => { const w = s.working?.[p.id]; if (w) { $('say').textContent = w.line; b.textContent = 'Working…'; live.replaceChildren(...w.steps.map(link), el('li', 'now', w.line)); } }).catch(() => {}), 900);
+  try { if (await run(b, `promise/${p.id}/work`, {})) { open = p.id; sweater.light(open); paint(); } } finally { clearInterval(watch); live.remove(); }
 }
 function paint() {
   const s = state, live = s.promises.filter((p) => p.state === 'open').sort((a, b) => a.due - b.due), done = s.promises.filter((p) => p.state !== 'open').reverse(), late = live.filter((p) => p.due < now()).length;
@@ -98,6 +112,10 @@ function paint() {
   $('log').replaceChildren(...s.log.map((l) => { const li = el('li'), t = el('time', '', fmt(l.at, { weekday: 'short', hour: 'numeric', minute: '2-digit' })), d = el('div', '', l.text); if (l.via) d.append(' ', el('span', '', `(${l.via})`)); li.append(t, d); return li; }));
   $('wool').replaceChildren(...[['Brain', 'openrouter', 'OpenRouter', 'pattern matching'], ['Ears and voice', 'deepgram', 'Deepgram', 'typing, browser voice'], ['Filing', 'box', 'Box', 'kept on this Sprite'], ['Long memory', 'pinecone', 'Pinecone', 'matching names']]
     .map(([job, k, on, off]) => { const li = el('li'); li.append(el('span', '', job), el('b', s.connectors[k] ? '' : 'off', s.connectors[k] ? (s.real || k === 'openrouter' || k === 'deepgram' ? `${on}, via connector` : `${on}, owner only`) : off)); return li; }));
+  { const li = el('li'), n = s.library.length, box = el('b', n ? '' : 'off'); // whose files the gaps are filled from
+    if (s.real) box.textContent = !s.connectors.box ? 'needs Box' : n ? `${n} in Loose Ends Library` : 'add some to Loose Ends Library';
+    else s.library.forEach((f, i) => box.append(i ? ', ' : '', toFile({ file: f.name.replace(/^sample-|\.\w+$/g, '').replace(/-/g, ' '), url: `/${f.name}` })));
+    li.append(el('span', '', s.real ? 'Your files, in Box' : 'Sample files'), box); if (!s.real) li.className = 'wide'; $('wool').append(li); }
   $('mode').textContent = s.real ? 'This is your sweater. 100% guilt, do not tumble dry.' : 'This is a sample to play with. Do not put anything private in it.';
   $('mic').hidden = !(s.connectors.deepgram && navigator.mediaDevices && window.MediaRecorder);
   $('time').hidden = s.real; $('login').hidden = s.real; $('logout').hidden = !s.real;

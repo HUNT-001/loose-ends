@@ -6,6 +6,7 @@ import { mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import * as agent from '../lib/agent.js';
 import { DIR } from '../lib/store.js';
+import { boxLibrary } from '../lib/library.js';
 import { vault } from '../lib/vault.js';
 import { HOUR } from '../lib/when.js';
 
@@ -17,21 +18,25 @@ const PROMISES = [
 const out = join(DIR, 'samples');
 mkdirSync(out, { recursive: true });
 const v = vault(join(out, '.vault'));
+const library = boxLibrary(DIR);
+await library.sync(true);
+console.log(`Library: ${library.names().map((f) => f.name + (f.problem ? ` (skipped: ${f.problem})` : '')).join(', ') || 'empty. Put files in the "Loose Ends Library" folder in Box.'}`);
 const s = agent.blank();
 s.tz = Number(process.env.TZ_OFFSET ?? -330);
 let ok = 0;
 for (const [what, who, quote] of PROMISES) {
   const p = { id: crypto.randomUUID(), what, who, quote, knit: 'TRY', motif: 'star', made: Date.now(), due: Date.now() + 20 * HOUR, state: 'open', moves: 0, record: '', color: 0 };
   const t0 = Date.now();
-  const timer = setInterval(() => { const line = agent.progress.get(p.id); if (line) process.stdout.write(`   ${line}\n`); }, 4000);
+  const timer = setInterval(() => { const line = agent.progress.get(p.id)?.line; if (line) process.stdout.write(`   ${line}\n`); }, 4000);
   console.log(`\n> ${quote}`);
-  try { await agent.work(s, p, { real: true, vault: v }); } finally { clearInterval(timer); }
+  try { await agent.work(s, p, { real: true, vault: v, library }); } finally { clearInterval(timer); }
   const d = p.draft, f = d?.file;
   if (f) {
     writeFileSync(join(out, f.name), v.get(f.id));
     console.log(`OK ${f.ext} in ${Math.round((Date.now() - t0) / 1000)}s: data/samples/${f.name} (${f.size} bytes, ${JSON.stringify(f.report)})`);
     console.log(`   preview: ${JSON.stringify(f.preview).slice(0, 300)}`);
     console.log(`   needs you: ${d.gaps.join('; ') || 'nothing'}`);
+    for (const x of d.sources) console.log(`   ${x.value} <- ${x.file}${x.where ? `, ${x.where}` : ''}: "${x.quote}"`);
     console.log(`   Box: ${d.box || 'NOT FILED (see log below)'}`);
     ok++;
   } else console.log(`X  no file. ${d?.fellBack ? `Fell back: ${d.fellBack}` : 'The model chose a message or did not answer.'}\n   ${(d?.text || '').slice(0, 300)}`);

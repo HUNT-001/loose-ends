@@ -1,0 +1,4 @@
+Leg,Train,Date,Passengers,Total fare
+Outbound,Coastal Express,2027-01-09,4,"₹1,700"
+Return,Coastal Express,2027-01-11,4,"₹1,500"
+Both ways,,,4,"₹3,200"

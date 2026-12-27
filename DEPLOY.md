@@ -19,6 +19,8 @@ Needs flyctl 0.5.34 or later. Replace `ORG` with your organization.
    ```
    `doctor` really calls each connector and prints what is wrong. Fix anything marked X before going on.
 
+   Then give it something to read: in Box, put a few files in the `Loose Ends Library` folder (`try-files` creates it). It reads .txt, .md, .csv, .docx, .xlsx, .pptx and .pdf with real text, up to 8 MB each. It never looks anywhere else in your Box.
+
    Then check that real files come out:
    ```sh
    npm run try-files
@@ -35,6 +37,8 @@ Needs flyctl 0.5.34 or later. Replace `ORG` with your organization.
    fly sprites info -o ORG loose-ends     # shows the URL
    ```
 6. **Hourly wake**, from your laptop: see the top of `scripts/schedule.js`.
+
+7. **Score it**, inside the Sprite: `npm run score`. It uses about 30 model requests, so not on the same day as a demo if you are on the free model.
 
 ## Settings
 
