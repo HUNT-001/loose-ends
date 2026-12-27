@@ -70,7 +70,7 @@ test('end to end, through a gateway', async (t) => {
   assert.match(m.promises[0].record, /dropped 1/, 'long memory comes back');
   const id = m.promises[0].id;
   m = (await me(`promise/${id}/work`, {})).body;
-  assert.equal(m.promises[0].draft.box, 'https://app.box.com/file/99', 'falls through to the upload path that works');
+  assert.equal(m.promises[0].draft.box, 'https://app.box.com/file/99', 'uses the upload path the connector accepts');
   assert.equal((await me(`promise/${id}/move`, { due: 5 })).status, 400);
   m = (await me(`promise/${id}/keep`, {})).body;
   assert.equal(m.promises[0].state, 'kept');

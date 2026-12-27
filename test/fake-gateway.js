@@ -19,7 +19,7 @@ export function fakeGateway(reply, library = {}) {
     const dl = /^\/box\/conn_1\/2\.0\/files\/(\w+)\/content$/.exec(path);
     if (dl && req.method === 'GET') return library[dl[1]] ? res.writeHead(200).end(library[dl[1]].data) : send(404, {});
     if (path === '/box/conn_1/2.0/files/content') return send(403, { error: 'endpoint is not supported' });
-    if (path === '/box/conn_1/api/2.0/files/content') return send(201, { entries: [{ id: '99' }] });
+    if (path === '/box/conn_1/upload/files/content') return send(201, { entries: [{ id: '99' }] });
     if (path.endsWith('/embed')) return send(200, { data: JSON.parse(body).inputs.map(() => ({ values: [1, 0] })) });
     if (path.endsWith('/query') && JSON.parse(body).namespace === 'library') return send(200, { matches: [] });
     if (path.endsWith('/query')) return send(200, { matches: [{ id: 'old', score: .95, metadata: { what: 'Send Priya notes', who: 'Priya', state: 'dropped', moves: 0, daysLate: 0 } }] });

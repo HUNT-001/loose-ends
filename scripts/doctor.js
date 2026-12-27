@@ -20,7 +20,7 @@ const tests = {
 let ok = 0;
 for (const [name, test] of Object.entries(tests)) {
   if (!found[name]) { console.log(`-  ${name}: not attached (or no access policy for this Sprite)`); continue; }
-  try { console.log(`OK ${name}: ${await test()}`); ok++; } catch (e) { console.log(`X  ${name}: ${e.message}\n     via ${found[name]}`); }
+  try { console.log(`OK ${name}: ${await test()}`); ok++; } catch (e) { console.log(`X  ${name}: ${e.message}\n     via ${found[name]}${name === 'openrouter' && e.status === 401 ? '\n     OpenRouter does not know this key. Make a new one at openrouter.ai/keys and replace it in the Fly connector.' : ''}`); }
 }
 console.log(ok ? `\n${ok} working. The rules need at least one.` : '\nNone working yet. The rules need at least one connector.');
 process.exit(ok ? 0 : 1);
