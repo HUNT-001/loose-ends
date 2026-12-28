@@ -134,3 +134,16 @@ summary { cursor: pointer; font-weight: 700; padding: 10px 0; }
 #record { margin-top: 22px; }
 #record[hidden] { display: none; }
 #record ul { padding-left: 20px; }
+/* Christmas */
+.side { border: 0; padding-left: calc(clamp(18px, 2.4vw, 36px) + 16px); background: repeating-linear-gradient(45deg, #d3122b 0 11px, #fff 11px 22px) left top / 16px 31.11px repeat-y, var(--cream); }
+h1 { color: #fff; text-shadow: 3px 3px 0 #d3122b, 6px 6px 0 #0b7a3e; }
+.portrait header { top: 40px; }
+#bubble { top: 40px; border: 3px solid #d3122b; box-shadow: 0 0 0 3px #0b7a3e; }
+#time, #sound { background: rgb(11 15 51 / .85); border-radius: 26px; padding: 6px 14px; }
+#tell > label { color: #b3131f; }
+h2 { color: #0b5a30; }
+#knit { background: #d3122b; color: #fff; }
+#knit:hover { background: #a50d20; }
+.side h2::before { content: '❄ '; color: #3f7fd6; }
+#replay { border: 8px solid transparent; background: linear-gradient(#fff, #fff) padding-box, repeating-linear-gradient(45deg, #d3122b 0 11px, #0b7a3e 11px 22px) border-box; }
+@media (max-width: 900px) { #bubble { top: 62px; } .portrait header { top: 34px; } #sound { top: 16px; bottom: auto; right: 12px; min-height: 30px; padding: 2px 12px; } #time { left: 12px; right: 12px; bottom: 10px; gap: 10px; padding: 4px 8px; } #time #skip { padding: 0 12px; } }

@@ -162,13 +162,60 @@ export function mount(canvas, onPick) {
     body.sh = (sl + 7) * SY;
   }
 
-  function backdrop(w, h) { // a 1980s school portrait
+  // Christmas, laid on thick. Snow positions come from hash() so nothing is stored.
+  const disc = (x, y, r, c) => { ctx.fillStyle = c; ctx.beginPath(); ctx.arc(x, y, r, 0, 7); ctx.fill(); };
+  function pine(x, y, size, t, k) {
+    ctx.fillStyle = '#5a3418'; ctx.fillRect(x - size * .07, y - size * .12, size * .14, size * .14);
+    for (let i = 0; i < 3; i++) {
+      const base = y - size * .1 - i * size * .24, half = size * (.36 - i * .08), top = base - size * .42;
+      ctx.fillStyle = ['#0b5a30', '#0d6b39', '#0f7a42'][i]; ctx.beginPath(); ctx.moveTo(x, top); ctx.lineTo(x + half, base); ctx.lineTo(x - half, base); ctx.fill();
+      for (let n = 0; n < 4 - i; n++) { const on = calm.matches || Math.sin(t / 420 + n * 2 + i + k) > -.3; disc(x + (n - (3 - i) / 2) * half * .5, base - size * .06 - (n % 2) * size * .05, 3, on ? ['#ff3b3b', '#ffe45c', '#4ac6ff', '#ff6ad5'][(n + i + k) % 4] : '#3b4a3f'); }
+    }
+    ctx.fillStyle = '#ffe45c'; ctx.beginPath(); for (let n = 0; n < 10; n++) { const a = -Math.PI / 2 + n * Math.PI / 5, r = size * (n % 2 ? .035 : .085); ctx.lineTo(x + Math.cos(a) * r, y - size + Math.sin(a) * r); } ctx.fill();
+  }
+  function backdrop(w, h, t) {
     const g = ctx.createRadialGradient(w / 2, h * .45, 30, w / 2, h * .5, Math.max(w, h) * .75);
-    g.addColorStop(0, '#6a3fb5'); g.addColorStop(.45, '#33207c'); g.addColorStop(1, '#150b38'); ctx.fillStyle = g; ctx.fillRect(0, 0, w, h);
-    ctx.save(); ctx.lineCap = 'round';
-    const L = [[-.1, .3, .8, 1.1, '#ff2fa0'], [.15, -.1, 1.1, .62, '#2ff3e0'], [-.1, .78, 1.1, .2, '#ff2fa0'], [.5, 1.1, 1.1, .4, '#ffe45c'], [-.1, .55, .55, -.1, '#2ff3e0'], [.02, 1.1, .5, -.1, '#8f5bff']];
-    for (const [a, b, c, d, col] of L) for (const [lw, al] of [[14, .1], [6, .22], [1.6, .9]]) { ctx.globalAlpha = al; ctx.strokeStyle = al > .5 ? '#fff' : col; ctx.lineWidth = lw; ctx.beginPath(); ctx.moveTo(a * w, b * h); ctx.lineTo(c * w, d * h); ctx.stroke(); }
-    ctx.restore();
+    g.addColorStop(0, '#2f5aa8'); g.addColorStop(.5, '#1b2a6b'); g.addColorStop(1, '#0b0f33'); ctx.fillStyle = g; ctx.fillRect(0, 0, w, h);
+    for (let k = 0; k < 60; k++) { ctx.globalAlpha = calm.matches ? .6 : .35 + .45 * Math.abs(Math.sin(t / 900 + k)); disc(hash(k, 1) * w, hash(1, k) * h * .6, 1 + hash(k, k), '#fff'); }
+    ctx.globalAlpha = 1;
+    const floor = h - Math.min(110, h * .14);
+    ctx.fillStyle = '#dfeaff'; ctx.beginPath(); ctx.moveTo(0, h); ctx.lineTo(0, floor + 18);
+    ctx.quadraticCurveTo(w * .25, floor - 28, w * .52, floor + 14); ctx.quadraticCurveTo(w * .8, floor + 44, w, floor - 8); ctx.lineTo(w, h); ctx.fill();
+    const size = Math.max(70, Math.min(170, w * .2));
+    pine(size * .42, floor + 30, size, t, 0); pine(w - size * .38, floor + 26, size * .85, t, 3);
+    if (w > 620) pine(size * 1.05, floor + 16, size * .55, t, 1);
+  }
+  function garland(w, t) { // lights strung along the top
+    const n = Math.max(3, Math.round(w / 190)), span = w / n;
+    ctx.strokeStyle = '#123d22'; ctx.lineWidth = 2;
+    for (let i = 0; i < n; i++) {
+      ctx.beginPath(); ctx.moveTo(i * span, 2); ctx.quadraticCurveTo((i + .5) * span, 26, (i + 1) * span, 2); ctx.stroke();
+      for (let k = 1; k < 6; k++) { const u = k / 6; bulb((i + u) * span, 2 + 48 * u * (1 - u) + 5, k + i * 5, t); }
+    }
+  }
+  function snowfall(w, h, t) {
+    const at = calm.matches ? 0 : t / 1000;
+    for (let k = 0; k < Math.min(130, w / 6); k++) {
+      const r = 1.2 + hash(k, 3) * 2.4, y = (hash(3, k) * h + at * (14 + r * 9)) % h, x = (hash(k, 7) * w + Math.sin(at * .8 + k) * 14 + w) % w;
+      ctx.globalAlpha = .45 + hash(7, k) * .5; disc(x, y, r, '#fff');
+    }
+    ctx.globalAlpha = 1;
+  }
+  function santaHat(x, y, t) {
+    const sway = calm.matches ? 0 : Math.sin(t / 700) * 6;
+    ctx.fillStyle = '#d3122b'; ctx.strokeStyle = '#7d0a18'; ctx.lineWidth = 2;
+    ctx.beginPath(); ctx.moveTo(x - 50, y); ctx.bezierCurveTo(x - 34, y - 56, x + 26, y - 74, x + 76 + sway, y - 20); ctx.quadraticCurveTo(x + 46, y - 36, x + 50, y); ctx.closePath(); ctx.fill(); ctx.stroke();
+    for (let k = 0; k <= 10; k++) disc(x - 52 + k * 10.4, y + Math.sin(k * 2.3) * 1.5, 9, k % 2 ? '#fff' : '#eef3ff');
+    pom(x + 77 + sway, y - 17, 14, '#f4f7ff', 41);
+  }
+  function holly(x, y) {
+    for (const s of [-1, 1]) {
+      ctx.save(); ctx.translate(x, y); ctx.scale(s, 1); ctx.rotate(-.25);
+      ctx.fillStyle = '#128a46'; ctx.strokeStyle = '#06471f'; ctx.lineWidth = 1.5; ctx.beginPath(); ctx.moveTo(0, 0);
+      for (const [cx, cy, px, py] of [[8, -3, 10, -12], [16, -6, 22, -10], [26, -8, 34, -14], [31, -4, 36, 0], [31, 3, 30, 11], [23, 5, 19, 10], [13, 6, 10, 10], [7, 4, 0, 0]]) ctx.quadraticCurveTo(cx, cy, px, py);
+      ctx.fill(); ctx.stroke(); ctx.beginPath(); ctx.moveTo(3, 0); ctx.lineTo(29, -3); ctx.stroke(); ctx.restore();
+    }
+    for (const [dx, dy] of [[-6, 2], [6, 3], [0, -6]]) { disc(x + dx, y + dy, 6, '#d3122b'); disc(x + dx - 2, y + dy - 2, 1.6, '#fff'); }
   }
 
   function yarn(p, i, floor) {
@@ -206,10 +253,10 @@ export function mount(canvas, onPick) {
       if (k < 1) { knitted.set(p.id, calm.matches ? 1 : Math.min(1, k + .014)); busy = true; }
     }
     if (busy) { redraw(); bodyKey = 'ok'; }
-    ctx.setTransform(dpr, 0, 0, dpr, 0, 0); backdrop(w, h);
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0); backdrop(w, h, t); garland(w, t);
     const shake = calm.matches ? 0 : Math.max(0, 1 - (t - wince) / 900);
     const small = w < 620, padT = small ? 150 : 128, padB = small ? 66 : 78, armW = 168;
-    const s = Math.min((w - 20) / (body.w + armW * 2), (h - padT - padB) / (body.h + 62)), ox = (w - body.w * s) / 2, oy = padT + 44 * s + Math.max(0, (h - padT - padB - (body.h + 62) * s) / 2);
+    const s = Math.min((w - 20) / (body.w + armW * 2), (h - padT - padB) / (body.h + 102)), ox = (w - body.w * s) / 2, oy = padT + 84 * s + Math.max(0, (h - padT - padB - (body.h + 102) * s) / 2);
     view = { s, ox, oy };
     ctx.translate(ox + Math.sin(t / 28) * 7 * shake, oy); ctx.rotate(Math.sin(t / 45) * .012 * shake); ctx.scale(s, s);
     ctx.fillStyle = 'rgb(8 3 30 / .45)'; ctx.beginPath(); ctx.ellipse(body.w / 2, body.h + 20, body.w * .62, 15, 0, 0, 7); ctx.fill();
@@ -222,6 +269,7 @@ export function mount(canvas, onPick) {
       ctx.fillStyle = '#fff'; ctx.strokeStyle = '#2a1633'; ctx.lineWidth = 2.5; ctx.beginPath(); ctx.ellipse(ex, ey, r, shut ? 2 : r, 0, 0, 7); ctx.fill(); ctx.stroke();
       if (!shut) { ctx.fillStyle = '#1a0d20'; ctx.beginPath(); ctx.arc(ex + Math.cos(a) * 10, ey + Math.sin(a) * 10, 11.5, 0, 7); ctx.fill(); ctx.fillStyle = '#fff'; ctx.beginPath(); ctx.arc(ex + Math.cos(a) * 10 - 4, ey + Math.sin(a) * 10 - 4, 3.2, 0, 7); ctx.fill(); } }
     ctx.drawImage(body.main, 0, 0, body.w + 4, body.h + 6);
+    santaHat(body.w / 2, -30, t); holly(body.w / 2, 46);
     for (let k = 0; k <= 16; k++) { const a = Math.PI * k / 16; bulb(body.w / 2 + Math.cos(a) * 86, -2 + Math.sin(a) * 47, k, t); }
     for (let k = 0; k < 9; k++) pom(20 + k * (body.w - 40) / 8, body.h + 5, 13, ['#e0218a', '#46d36a', '#ffe45c'][k % 3], k);
     bands.forEach((p, i) => {
@@ -232,6 +280,7 @@ export function mount(canvas, onPick) {
     bands.forEach((p, i) => yarn(p, i, body.h + 24));
     fall(body.h + 24);
     bands.forEach((p, i) => { if (p.state === 'open' && frayed(p, now) > .3) moth(p, i, t); });
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0); snowfall(w, h, t);
   }
 
   // A stitch that came loose falls, bounces once and lies on the floor.
