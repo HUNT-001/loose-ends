@@ -9,6 +9,7 @@ import { DIR, load, ownerKey, save } from './lib/store.js';
 import { MIME } from './lib/files.js';
 import { boxLibrary, sampleLibrary } from './lib/library.js';
 import { vault } from './lib/vault.js';
+import { mcpServer } from './lib/mcp.js';
 import { HOUR } from './lib/when.js';
 
 const PORT = Number(process.env.PORT || 8080);
@@ -85,12 +86,27 @@ const view = async (ctx) => ({
   limits: ctx.real ? null : { files: VISITOR_FILES },
 });
 const finish = async (ctx) => { if (ctx.real) save(mine); return view(ctx); };
+const mcp = mcpServer({ ctx: OWNER_CTX, inTurn, save: () => save(mine), version: '1.0.0' });
+const tooManyKeys = () => { if (Date.now() - badKeys.at > 10 * 60_000) badKeys = { at: Date.now(), n: 0 }; return badKeys.n >= 20; };
+async function mcpRoute(req, res) {
+  if (req.method !== 'POST') return res.writeHead(405, { allow: 'POST' }).end();
+  const token = /^Bearer\s+(\S+)$/i.exec(req.headers.authorization || '')?.[1];
+  if (tooManyKeys()) return res.writeHead(429, { 'content-type': 'application/json' }).end('{"error":"Too many tries. Wait ten minutes."}');
+  if (!token || !same(token, KEY)) {
+    badKeys.n++;
+    return res.writeHead(401, { 'content-type': 'application/json', 'www-authenticate': 'Bearer' }).end('{"error":"Send the owner key as: Authorization: Bearer <key>"}');
+  }
+  let msg;
+  try { msg = JSON.parse(await body(req, 64_000)); } catch { return res.writeHead(400, { 'content-type': 'application/json' }).end('{"jsonrpc":"2.0","id":null,"error":{"code":-32700,"message":"Parse error"}}'); }
+  const out = await mcp(msg);
+  if (!out) return res.writeHead(202).end();
+  res.writeHead(200, { 'content-type': 'application/json', 'cache-control': 'no-store' }).end(JSON.stringify(out));
+}
 
 async function api(req, res, path) {
   if (req.method === 'POST' && req.headers['sec-fetch-site'] && !['same-origin', 'none'].includes(req.headers['sec-fetch-site'])) throw fail(403, 'Not from here.');
   if (path === 'login' && req.method === 'POST') {
-    if (Date.now() - badKeys.at > 10 * 60_000) badKeys = { at: Date.now(), n: 0 };
-    if (badKeys.n >= 20) throw fail(429, 'Too many tries. Wait ten minutes.');
+    if (tooManyKeys()) throw fail(429, 'Too many tries. Wait ten minutes.');
     if (!same((await json(req)).key ?? '', KEY)) { badKeys.n++; throw fail(401, 'That key does not fit.'); }
     setCookie(req, res, 'owner', OWNER, 30 * 86_400);
     return { ok: true };
@@ -177,6 +193,7 @@ export const server = http.createServer(async (req, res) => {
   res.setHeader('x-content-type-options', 'nosniff');
   try {
     if (path === '/healthz') return res.end('warm');
+    if (path === '/mcp') return await mcpRoute(req, res);
     if (path.startsWith('/api/')) {
       const out = await api(req, res, path.slice(5));
       if (!res.headersSent) res.writeHead(200, { 'content-type': 'application/json', 'cache-control': 'no-store' }).end(JSON.stringify(out));

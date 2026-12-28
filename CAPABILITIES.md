@@ -54,7 +54,7 @@ Each promise becomes one knitted band on an ugly sweater, with its name and a li
 
 | What | Status |
 |---|---|
-| Reads one Box folder, `Loose Ends Library`, and never looks anywhere else in your Box | Live |
+| Reads one Box folder, `Loose Ends Library`. The Box connector itself can reach your whole Box account, so this limit is kept by the app, not by Box: use a Box account made for this | Live |
 | Reads .txt, .md, .csv, .docx, .xlsx, .pptx and PDFs with real text: up to 60 files, 8 MB each. Only fetches a file again when it changes. | Live (txt and md); other types tested |
 | Searches by exact words, and by meaning with Pinecone. The two rankings are merged. | Words: live. Meaning: Pinecone not attached |
 | Shows the relevant passages to the model before it plans | Live (hotel name and dates came from the Box file) |
@@ -70,7 +70,15 @@ Each promise becomes one knitted band on an ugly sweater, with its name and a li
 | Remembers your track record ("You dropped the last one for Priya") from similar past promises | Tested (with Pinecone: not attached) |
 | Shows every step as a knitted row while it works, including attempts it threw away, and keeps them under **How I did this** | Live (steps printed by try-files) |
 
-## 6. Judges and visitors
+## 6. From other AI agents (MCP)
+
+| What | Status |
+|---|---|
+| An MCP server at `/mcp`: list, read, add and settle promises, start the work, and search your files | Tested |
+| Only the owner key gets in. Long work returns at once and is checked on later, so no client times out | Tested |
+| Each promise keeps its own timeline: when it was heard, worked on, filed, moved or kept | Tested |
+
+## 7. Judges and visitors
 
 | What | Status |
 |---|---|
@@ -80,17 +88,17 @@ Each promise becomes one knitted band on an ugly sweater, with its name and a li
 | You sign in with an owner key, made on first start | Tested |
 | A public web address | Not live yet: service and public URL not set up |
 
-## 7. Safety
+## 8. Safety
 
 - No API key is stored anywhere on the Sprite. Every outside call goes through Sprites connectors, and a test checks that no request carries a key.
 - Text from chats, files and the model is treated as data. The model sends only data, and the code builds every file. Nothing the model writes is run.
 - Wrong owner keys are rate-limited, cookies are HttpOnly, the page has a strict Content Security Policy, and changes must come from the page itself.
 
-## 8. Checking it yourself
+## 9. Checking it yourself
 
 | Command (inside the Sprite) | What it does |
 |---|---|
-| `npm test` | 22 automated tests, against a fake gateway |
+| `npm test` | 23 automated tests, against a fake gateway |
 | `npm run doctor` | Calls each connector for real and says what is wrong |
 | `npm run try-files` | Makes a deck, a document and a spreadsheet with the real model, files them in Box, and prints what is inside each |
 | `npm run score` | Marks it on 25 hand-labelled messages and 10 gaps (about 30 model requests) |

@@ -46,6 +46,11 @@ function row(p) {
     f.append(i, el('button', '', 'Darn it')); f.onsubmit = (e) => { e.preventDefault(); const due = new Date(i.value).getTime(); moving = null; run(f.querySelector('button'), `promise/${p.id}/move`, { due }); }; li.append(f);
   }
   if (p.draft && p.id === open) li.append(work(p));
+  if (p.id === open && p.trail?.length) { // each band's own story, oldest first
+    const h = el('details', 'how'), ol = el('ol', 'trail');
+    ol.append(...p.trail.map((t) => { const x = el('li'); x.append(el('time', '', fmt(t.at, { weekday: 'short', hour: 'numeric', minute: '2-digit' })), el('span', '', ` ${t.text}${t.via ? ` (${t.via})` : ''}`)); return x; }));
+    h.append(el('summary', '', `Timeline, ${p.trail.length} event${p.trail.length > 1 ? 's' : ''}`), ol); li.append(h);
+  }
   return li;
 }
 // One link of the chain: a finished step, drawn as a knitted row.

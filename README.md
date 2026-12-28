@@ -47,6 +47,25 @@ Each is optional and is discovered at runtime. The care label in the app says wh
 
 `npm run score` marks the agent on 25 hand-labelled messages and 10 gaps, 4 of which have no answer in the files.
 
+## Use it from any AI agent (MCP)
+
+Loose Ends is also an MCP server, at `/mcp` on the same address. Any MCP client can ask what you owe, add promises from a chat or meeting notes, and start the work. It never settles a promise unless you say so, and nothing is ever sent to anyone.
+
+| Tool | What it does |
+|---|---|
+| `list_promises` | What you owe, soonest first, with what is late |
+| `get_promise` | One promise in full: your exact words, the work, facts from your files with quotes, what is still unknown, and its timeline |
+| `add_promises` | Finds your promises in some text and knits them in |
+| `do_the_work` | Starts the deck, document, sheet or message. Returns at once; check back with `get_promise` |
+| `settle_promise` | Kept, moved, let go, or not a promise |
+| `search_my_files` | Searches your `Loose Ends Library` in Box |
+
+Only the owner can connect, with the owner key as a bearer token. For example, in Claude Code:
+
+```sh
+claude mcp add --transport http loose-ends https://YOUR-SPRITE-URL/mcp --header "Authorization: Bearer YOUR-OWNER-KEY"
+```
+
 ## Visitors and owners
 
 The public URL shows a sample sweater. Every visitor gets a private sandbox, three made-up files to search, and a **Skip a day** button, and is limited in how many calls they can make. Visitors never reach the owner's promises, files, Box or Pinecone. The owner signs in with a key made on first boot.

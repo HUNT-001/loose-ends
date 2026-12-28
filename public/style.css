@@ -89,6 +89,7 @@ ol, ul { list-style: none; padding: 0; }
 @media (prefers-reduced-motion: reduce) { .chain li.now::before { animation: none; } }
 .proof { background: #eef8f0; border: 2px solid var(--green); border-radius: 8px; padding: 8px 12px; margin-bottom: 10px; font-size: 15px; }
 .proof ul { list-style: none; padding: 0; } .proof li { padding: 4px 0; overflow-wrap: anywhere; } .proof q { color: var(--dim); }
+.trail { list-style: none; padding: 4px 0 0 28px; font-size: 15px; } .trail li { padding: 2px 0; } .trail time { color: var(--dim); }
 .how summary { padding: 8px 0 0; font-size: 15px; }
 #wool li.wide b { white-space: normal; text-align: right; } #wool a, .dim a { color: inherit; }
 #settled { margin-top: 8px; }

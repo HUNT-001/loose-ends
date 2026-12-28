@@ -26,6 +26,10 @@ export const MESSAGES = [
   ["Asha: ugh I'll be so late today", []],
   ["Ravi: who's doing the playlist?\nMei: Asha said she would\nAsha: yes yes, by New Year's Eve", [/playlist/i]],
   ["Asha: I'd love to help but this week is packed", []],
+  ["Asha: I should probably send the photos tomorrow", []],
+  ["Rahul promised to send the report by Friday", []],
+  ["Asha: I'll finish the poster by Friday unless the client changes the brief again", [/poster/i]],
+  ["Asha: I'll try to make it to the rehearsal", []],
 ];
 // [gap, what the file is about, the right answer or null if the sample files don't say]
 export const GAPS = [

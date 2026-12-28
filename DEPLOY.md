@@ -19,7 +19,7 @@ Needs flyctl 0.5.34 or later. Replace `ORG` with your organization.
    ```
    `doctor` really calls each connector and prints what is wrong. Fix anything marked X before going on.
 
-   Then give it something to read: in Box, put a few files in the `Loose Ends Library` folder (`try-files` creates it). It reads .txt, .md, .csv, .docx, .xlsx, .pptx and .pdf with real text, up to 8 MB each. It never looks anywhere else in your Box.
+   Then give it something to read: in Box, put a few files in the `Loose Ends Library` folder (`try-files` creates it). It reads .txt, .md, .csv, .docx, .xlsx, .pptx and .pdf with real text, up to 8 MB each. The app never reads anywhere else, but Fly's Box connector has access to the whole account, so connect a Box account made for this, not your personal one.
 
    Then check that real files come out:
    ```sh
@@ -39,7 +39,12 @@ Needs flyctl 0.5.34 or later. Replace `ORG` with your organization.
    ```
    The address is on the Sprite's page in the Fly dashboard.
 6. **Hourly wake**, from your laptop, once. See the top of `scripts/schedule.js`: it needs Node 24 and a Sprites token from the dashboard, which stays on your laptop. Each hour the Sprite wakes, runs `scripts/tick.js`, does what is due, and sleeps again. To try a wake by hand, inside the Sprite: `node scripts/tick.js`.
-7. **Score it**, inside the Sprite: `npm run score`. It uses about 30 model requests, so not on the same day as a demo if you are on the free model.
+7. **Connect an AI agent** (optional), from your laptop. In Claude Code:
+   ```sh
+   claude mcp add --transport http loose-ends https://YOUR-SPRITE-URL/mcp --header "Authorization: Bearer YOUR-OWNER-KEY"
+   ```
+   Then ask it "what do I owe this week?". The key gives full access to your sweater, so keep it out of shared configs.
+8. **Score it**, inside the Sprite: `npm run score`. It uses about 30 model requests, so not on the same day as a demo if you are on the free model.
 
 ## Settings
 
