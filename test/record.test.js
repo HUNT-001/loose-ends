@@ -55,6 +55,6 @@ test('the morning note goes once a day, in a voice, to the owner only', async (t
   assert.equal(await morning(s), false, 'once a day');
   const sent = gw.mail.sent.at(-1);
   assert.equal(sent.to, 'me@example.com');
-  assert.match(sent.text, /Unravelling now: Send Leo the budget, for Leo/);
+  assert.match(sent.text, /Unravelling now: Send Leo the budget\. It was due yesterday\. I have not started it yet\./);
   assert.match(sent.attachments[0].filename, /morning-note-2027-01-01\.mp3/);
 });
