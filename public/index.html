@@ -9,6 +9,7 @@
 <link rel="stylesheet" href="/style.css">
 </head>
 <body>
+<div class="trim" aria-hidden="true"></div>
 <main>
   <section class="portrait" aria-label="The sweater">
     <header>
@@ -22,6 +23,7 @@
   </section>
 
   <section class="side">
+    <div class="card">
     <form id="tell">
       <label for="text">What did you promise?</label>
       <textarea id="text" rows="3" maxlength="12000" placeholder="I'll send Priya the slides by Friday. Or paste a whole chat."></textarea>
@@ -33,13 +35,18 @@
       <p id="error" role="alert"></p>
     </form>
     <button id="watch" type="button" class="watch" hidden></button>
+    </div>
+    <div class="card">
     <h2 id="count"></h2>
     <ol id="list"></ol>
     <details id="settled" hidden><summary></summary><ol></ol></details>
-    <div id="record" hidden><h2></h2><ul></ul></div>
+    </div>
+    <div id="record" class="card" hidden><h2></h2><ul></ul></div>
+    <div class="card">
     <h2>What I did while you weren't looking</h2>
     <ul id="log"></ul>
-    <footer class="care">
+    </div>
+    <footer class="care card">
       <h2>Care label</h2>
       <ul id="wool"></ul>
       <p id="mode"></p>
@@ -50,6 +57,7 @@
     </footer>
   </section>
 </main>
+<div class="trim low" aria-hidden="true"></div>
 <dialog id="replay" aria-label="How the sweater did a piece of work"><form method="dialog"><button class="plain">Close</button></form><div id="replaybody"></div></dialog>
 <script type="module" src="/app.js"></script>
 </body>
