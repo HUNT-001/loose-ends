@@ -26,18 +26,19 @@ Needs flyctl 0.5.34 or later. Replace `ORG` with your organization.
    npm run try-files
    ```
    It sends three promises (a 5-slide deck, a document, a spreadsheet) through the real model, builds each file, opens it again to check it, and files it in Box. It prints what the model did and saves the files in `data/samples/`. Download them with `fly sprites console` and `cat`, or from Box.
-4. **Service**, still inside:
+4. **Service**, inside the Sprite. It starts on every wake and restarts if it crashes:
    ```sh
-   sprite-env service register http --port 8080 --protocol http --cwd "$PWD" -- node server.js
-   cat data/owner.key     # sign in with this at the bottom of the page
+   sprite-env service register http --port 8080 --protocol http --restart always -- bash -lc 'cd ~/loose-ends && exec node server.js'
+   sprite-env service status http
+   cat ~/loose-ends/data/owner.key     # sign in with this at the bottom of the page
    ```
+   Logs: `sprite-env service logs http`. After a `git pull`: `sprite-env service restart http`.
 5. **Make it public**, from your laptop:
    ```sh
    fly sprites config update -o ORG loose-ends --url-auth public
-   fly sprites info -o ORG loose-ends     # shows the URL
    ```
-6. **Hourly wake**, from your laptop: see the top of `scripts/schedule.js`.
-
+   The address is on the Sprite's page in the Fly dashboard.
+6. **Hourly wake**, from your laptop, once. See the top of `scripts/schedule.js`: it needs Node 24 and a Sprites token from the dashboard, which stays on your laptop. Each hour the Sprite wakes, runs `scripts/tick.js`, does what is due, and sleeps again. To try a wake by hand, inside the Sprite: `node scripts/tick.js`.
 7. **Score it**, inside the Sprite: `npm run score`. It uses about 30 model requests, so not on the same day as a demo if you are on the free model.
 
 ## Settings

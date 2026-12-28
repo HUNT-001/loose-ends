@@ -66,7 +66,7 @@ Each promise becomes one knitted band on an ugly sweater, with its name and a li
 | What | Status |
 |---|---|
 | Every 25 minutes while awake, does the work for anything due within a day, and writes the late note for anything that just went late | Tested |
-| An hourly scheduled wake, so this happens while you are away | Not live yet: schedule not set |
+| An hourly scheduled wake, so this happens while you are away. Each wake runs `scripts/tick.js`, which does the due work one promise at a time and lets the Sprite sleep again. | Tested; schedule not set yet |
 | Remembers your track record ("You dropped the last one for Priya") from similar past promises | Tested (with Pinecone: not attached) |
 | Shows every step as a knitted row while it works, including attempts it threw away, and keeps them under **How I did this** | Live (steps printed by try-files) |
 

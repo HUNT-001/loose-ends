@@ -151,7 +151,11 @@ async function api(req, res, path) {
     return inTurn(s, async () => { s.shift += 24 * HOUR; agent.log(s, 'A day went by. I woke up and checked.'); await agent.tick(s, ctx, 2); return finish(ctx); });
   }
   if (path === 'reset') { if (real) throw fail(403, 'Not on the real one.'); ctx.vault.clear(); ctx.box.s = agent.demo(s.tz); ctx.s = ctx.box.s; return view(ctx); }
-  if (path === 'tick') { spend(ctx); return inTurn(s, async () => { await agent.tick(s, ctx, 4); return finish(ctx); }); }
+  if (path === 'tick') { // max 1 lets scripts/tick.js go one promise at a time
+    spend(ctx);
+    const max = Math.max(1, Math.min(4, Number(b.max) || 4));
+    return inTurn(s, async () => { const did = await agent.tick(s, ctx, max); return { ...(await finish(ctx)), did }; });
+  }
 
   const m = /^promise\/([\w-]{36})\/(keep|move|drop|remove|work)$/.exec(path);
   if (!m) throw fail(404, 'No such thread.');
