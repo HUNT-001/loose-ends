@@ -76,15 +76,38 @@ test('the check catches text that would spill and sums that do not add up', asyn
   await assert.rejects(verify('slides', Buffer.alloc(5000, 1), plan), /does not open/);
 });
 
-test('figures, links and prices the wearer never gave become gaps', () => {
-  const plan = readPlan(JSON.stringify({ kind: 'document', file: { title: 'Plan', sections: [{ heading: 'Cost', paragraphs: ['It costs $4,500 and saves 30% a year. Book at https://example.com or mail sales@example.com. The train was 3200.'] }] } }), { source: SRC });
+test('decks may use general knowledge; links, and figures in a message, never come from nowhere', () => {
+  const plan = readPlan(JSON.stringify({ kind: 'document', message: 'Hi, it costs $4,500.', file: { title: 'Plan', sections: [{ heading: 'Cost', paragraphs: ['A small array costs about $4,500 and saves 30% a year. Book at https://example.com or mail sales@example.com.'] }] } }), { source: SRC });
   const text = plan.sections[0].paragraphs[0];
-  assert.doesNotMatch(text, /4,500|30%|example\.com/);
-  assert.match(text, /\[gap: figure\].*\[gap: figure\].*\[gap: link\].*\[gap: link\]/);
-  const s = readPlan(JSON.stringify({ ...sheet, file: { ...sheet.file, rows: [['Train', '', 3200], ['Food', '', 1500], ['Snacks', '', '']] } }), { source: SRC });
-  assert.equal(s.sheet.rows[0][2].n, 3200, 'a figure they gave is kept');
-  assert.ok(s.sheet.rows[1][2].gap, 'a figure they did not give is not');
-  assert.ok(s.sheet.rows[2][2].gap, 'an empty amount is a gap, not a silent zero');
+  assert.match(text, /\$4,500.*30%/, 'general knowledge stays');
+  assert.match(text, /\[gap: link\].*\[gap: link\]/);
+  assert.match(plan.message, /^Hi, it costs \[gap: figure\]/, 'what goes to a person is held to the strict rule');
+  const s = readPlan(JSON.stringify({ ...sheet, file: { ...sheet.file, rows: [['Train', '', 3200], ['Food', '', 1500], ['Scooter', '', { est: '~800' }], ['Snacks', '', '']] } }), { source: SRC });
+  assert.deepEqual(s.sheet.rows.map((r) => [r[2].n ?? null, Boolean(r[2].est), Boolean(r[2].gap)]), [[3200, false, false], [1500, true, false], [800, true, false], [null, false, true]], 'given, guessed, estimated, empty');
+});
+
+test('a budget shared by people gets a per-person row that Excel agrees with', async () => {
+  const plan = readPlan(JSON.stringify({ kind: 'spreadsheet', file: { title: 'Goa', columns: [{ name: 'Item', type: 'text' }, { name: 'Cost', type: 'money' }], rows: [['Train', 3200], ['Hotel', 9000], ['Food', { est: 4001 }]], split: { people: 3 } } }), { source: SRC });
+  assert.equal(plan.sheet.columns[1].total, 'sum', 'money is totalled even when nobody asked');
+  const made = await build(plan);
+  assert.equal(made.preview.sum, 'Total 16,201, each of 3: 5,400.33');
+  assert.deepEqual(made.checks, ['Food: about 4,001']);
+  const xml = await (await JSZip.loadAsync(made.buf)).file('xl/worksheets/sheet1.xml').async('string');
+  assert.match(xml, /<f>ROUND\(B7\/3,2\)<\/f><v>5400.33<\/v>/);
+  const bad = Buffer.from(await (await JSZip.loadAsync(made.buf)).file('xl/worksheets/sheet1.xml', xml.replace('<v>5400.33</v>', '<v>5400</v>')).generateAsync({ type: 'nodebuffer' }));
+  await assert.rejects(verify('spreadsheet', bad, plan), /does not add up/);
+});
+
+test('every slide layout fits, and opens again', async () => {
+  const plan = readPlan(JSON.stringify({ kind: 'slides', file: { title: 'Solar microgrids for a village school', slides: [
+    { layout: 'stat', title: 'One rooftop can run the whole school by day', stat: '20 kWh', caption: 'What a 5 kW array makes on a clear day in Tamil Nadu', bullets: ['Lights, fans and 12 laptops use about 14 kWh', 'The rest charges the batteries'], notes: 'Say it slowly.' },
+    { layout: 'stat', title: 'Diesel is the real cost', stat: '₹38/kWh', caption: 'Typical cost of power from a small diesel generator' },
+    { layout: 'compare', title: 'Lead-acid is cheaper today, lithium is cheaper over ten years', left: { title: 'Lead-acid', bullets: ['Lower price up front', 'Lasts 3 to 5 years', 'Heavy and needs ventilation'] }, right: { title: 'Lithium iron phosphate', bullets: ['About twice the price', 'Lasts 10 years or more', 'No maintenance'] } },
+    { title: 'Next: a site visit on Friday', bullets: ['Measure the roof and check which way it faces', 'Read the last 12 electricity bills'] }] } }));
+  const made = await build(plan);
+  assert.deepEqual(made.report, { pages: 5 });
+  const xml = await (await JSZip.loadAsync(made.buf)).file('ppt/slides/slide4.xml').async('string');
+  assert.match(xml, /Lead-acid.*Lithium iron phosphate/s);
 });
 
 test('files, through the app: retries, fallbacks, background work and visitor isolation', async (t) => {

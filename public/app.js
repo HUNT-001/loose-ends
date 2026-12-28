@@ -64,9 +64,10 @@ function work(p) {
     if (f.preview.table) {
       const t = el('table'), tr = el('tr');
       tr.append(...f.preview.table.columns.map((c) => el('th', '', c))); t.append(tr);
-      for (const r of f.preview.table.rows) { const row = el('tr'); row.append(...r.map((c) => el('td', /^\[.*\]$/.test(c) ? 'gap' : '', c))); t.append(row); }
+      for (const r of f.preview.table.rows) { const row = el('tr'); row.append(...r.map((c) => el('td', /^\[.*\]$/.test(c) ? 'gap' : /^~/.test(c) ? 'est' : '', c))); t.append(row); }
       card.append(t);
       if (f.preview.more) card.append(el('p', 'dim', `and ${f.preview.more} more rows`));
+      if (f.preview.sum) card.append(el('p', 'sum', f.preview.sum));
     } else {
       const ol = el('ul', 'outline'); ol.append(...f.preview.lines.map((l) => el('li', '', l))); card.append(ol);
       if (f.preview.first) card.append(el('p', 'dim', f.preview.first));
@@ -84,6 +85,10 @@ function work(p) {
   if (p.draft.gaps?.length) {
     const g = el('div', 'needs'); g.append(el('b', '', 'Needs you'));
     const ul = el('ul'); ul.append(...p.draft.gaps.map((x) => el('li', '', x))); g.append(ul, el('p', '', 'Only you know these. They are highlighted in yellow.')); d.append(g);
+  }
+  if (p.draft.checks?.length) {
+    const g = el('div', 'needs est'); g.append(el('b', '', 'My estimates. Check them'));
+    const ul = el('ul'); ul.append(...p.draft.checks.map((x) => el('li', '', x))); g.append(ul, el('p', '', 'They are in orange, and already in the totals.')); d.append(g);
   }
   if (p.draft.fellBack) d.append(el('p', 'fell', `I could not make a file: ${p.draft.fellBack}. Here is a message instead.`));
   if (p.draft.text) { if (f) d.append(el('p', 'dim', 'To send with it:')); d.append(el('pre', '', p.draft.text)); }

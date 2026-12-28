@@ -65,7 +65,7 @@ test('figures taken from files while planning are allowed, and cited', () => {
   const raw = JSON.stringify({ kind: 'spreadsheet', used: ['P1', 'rm -rf'], file: { title: 'Goa', columns: [{ name: 'Item', type: 'text' }, { name: 'Cost', type: 'money', total: 'sum' }], rows: [['Hotel', 9000], ['Train', 3200], ['Food', 7000]] } });
   const plan = readPlan(raw, { source: `${own}\n${passage.text}` });
   assert.deepEqual(plan.used, ['P1']);
-  assert.deepEqual(plan.sheet.rows.map((r) => r[1].n ?? 'gap'), [9000, 3200, 'gap']);
+  assert.deepEqual(plan.sheet.rows.map((r) => [r[1].n, Boolean(r[1].est)]), [[9000, false], [3200, false], [7000, true]], 'a figure from nowhere is kept, as an estimate');
   assert.deepEqual(citeFigures(plan, [passage], own).map((s) => [s.value, s.quote]), [['9000', 'Total for 2 nights: Rs 9,000']], 'my own figure needs no citation');
 });
 
@@ -94,6 +94,7 @@ test('the whole chain, as a visitor sees it', async (t) => {
   const gw = await fakeGateway((req) => {
     const sys = req.messages[0].content, user = req.messages[1].content;
     if (/Do the promised work/.test(sys)) { assert.match(user, /from_their_files/); return JSON.stringify({ kind: 'spreadsheet', used: ['P1'], say: 'Sums.', message: 'Hi Leo', file: { title: 'Goa trip budget', columns: [{ name: 'Item', type: 'text' }, { name: 'Cost', type: 'money', total: 'sum' }], rows: [['Hotel', '[gap: hotel total]'], ['Train', 3200], ['Scooter', '[gap: scooter hire]']] } }); }
+    if (/demanding editor/.test(sys)) { assert.match(user, /<draft>[\s\S]*Goa trip budget/); return JSON.stringify({ kind: 'spreadsheet', used: ['P1'], say: 'Better.', message: 'Hi Leo', file: { title: 'Goa trip budget for four', columns: [{ name: 'Item', type: 'text' }, { name: 'Cost', type: 'money', total: 'sum' }], rows: [['Hotel', '[gap: hotel total]'], ['Train', 3200], ['Scooter', '[gap: scooter hire]'], ['Food', { est: 6000 }]], split: { people: 4 } } }); }
     if (/look up missing facts/.test(sys)) return JSON.stringify({ answers: [{ gap: 'g1', passage: /\[(P\d+)\] sample-goa-hotel/.exec(user)[1], quote: 'Total for 2 nights: ₹9,000', value: '9000' }] });
     return '{}';
   });
@@ -103,7 +104,9 @@ test('the whole chain, as a visitor sees it', async (t) => {
   const agent = await import('../lib/agent.js'), { vault } = await import('../lib/vault.js');
   const s = agent.blank(), p = { id: 'x', what: 'Send Leo the Goa trip budget', who: 'Leo', quote: "I'll send Leo the Goa trip budget", knit: 'GOA', state: 'open', moves: 0, made: 0, due: Date.now() + 9e6, record: '' };
   await agent.work(s, p, { real: false, vault: vault(mkdtempSync(join(tmpdir(), 'le-v-'))), library: sampleLibrary });
-  assert.deepEqual(p.draft.steps.map((x) => x.name), ['Looked in your files', 'Chose a spreadsheet', 'Looked up the gaps', 'Built the .xlsx', 'Opened it again and checked it']);
+  assert.deepEqual(p.draft.steps.map((x) => x.name), ['Looked in your files', 'Chose a spreadsheet', 'Read it back and rewrote it', 'Looked up the gaps', 'Built the .xlsx', 'Opened it again and checked it']);
+  assert.equal(p.draft.file.preview.sum, 'Total 18,200, each of 4: 4,550');
+  assert.deepEqual(p.draft.checks, ['Food: about 6,000']);
   assert.deepEqual(p.draft.sources.map((x) => [x.value, x.file]), [['3200', 'sample-goa-train-tickets.csv'], ['9000', 'sample-goa-hotel-booking.txt']]);
   assert.deepEqual(p.draft.gaps, ['scooter hire']);
   assert.ok(!gw.seen.some((x) => /\/(box|pinecone)\//.test(x.url)), 'a visitor never touches the owner\'s Box or Pinecone');

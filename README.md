@@ -12,6 +12,7 @@ I built it for Fly.io Hack-mas 2026.
 
 - **Finds promises** in speech, a sentence or a pasted chat. Only yours, never the other person's. The model has to quote the exact words that prove each one, and if the quote is not in your text the promise is thrown out.
 - **Does the work.** Within a day of the deadline it makes the real thing without being asked: a PowerPoint deck, a Word document, an Excel sheet with working totals, or a message. If you are already late it writes the honest note instead. It never sends anything. You do.
+- **Edits itself.** After the first draft it reads the work back as the person receiving it would, and rewrites the weak parts. Decks mix big-number, side-by-side and bullet slides, with speaker notes. Budgets total themselves and split the cost per person, with any guessed amount shown in orange.
 - **Fills the gaps from your own files.** It searches one Box folder, `Loose Ends Library`, and only fills a gap if it can quote the line the answer came from. Prices and percentages get the same check. The quote and file are shown next to the work. If your files don't say, the gap stays, in yellow.
 - **Shows its steps.** Each step is a knitted row: what it read, chose, looked up, built and checked, including the tries it threw away.
 - **Remembers your record.** Promise Priya something after dropping the last one and it says so.

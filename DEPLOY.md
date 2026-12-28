@@ -45,6 +45,7 @@ Needs flyctl 0.5.34 or later. Replace `ORG` with your organization.
 | Variable | Default |
 |---|---|
 | `LOOSE_ENDS_MODEL` | three strong free models, tried in order. Up to 3, separated by commas |
+| `LOOSE_ENDS_EDIT` | `1`. Set `0` to skip the second, editing pass and use half the model requests |
 | `DEEPGRAM_VOICE` | `aura-2-thalia-en` |
 | `DEMO_DAILY_CALLS` | `400`, shared by all visitors |
 | `PINECONE_INDEX` | `loose-ends` |

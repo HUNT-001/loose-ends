@@ -64,6 +64,9 @@ ol, ul { list-style: none; padding: 0; }
 .file th { background: var(--night); color: #fff; text-align: left; padding: 4px 8px; white-space: nowrap; }
 .file td { border-bottom: 1px solid #e6d9bb; padding: 4px 8px; white-space: nowrap; }
 .file td.gap, .needs li { background: #fff2a8; }
+.file td.est, .needs.est li { background: #ffe1c2; font-style: italic; }
+.needs.est { border-color: #f26a1b; background: #fff6ee; }
+.file .sum { font-weight: 700; margin: 6px 0 0; }
 .dim { color: var(--dim); font-size: 14px; }
 .getit a.download { background: var(--green); color: #fff; padding: 9px 16px; border-radius: 21px; text-decoration: none; border: 2px solid var(--ink); }
 .getit a.download:hover { background: #096233; }
