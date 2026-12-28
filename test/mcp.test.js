@@ -43,9 +43,10 @@ test('MCP: only the owner gets in, and every tool works', async (t) => {
   assert.match(got.work.note_or_message, /photos/);
   assert.ok(got.timeline.length >= 2, 'each promise keeps its own timeline');
   const bad = await call('settle_promise', { promise_id: id, action: 'move', new_due: 'friday' });
-  assert.equal(bad.isError, true);
+  assert.equal(bad.isError, true); assert.match(bad.content[0].text, /YYYY-MM-DDTHH:MM/, 'a clear reason, not a crash');
   assert.equal((await call('settle_promise', { promise_id: id, action: 'kept' })).structuredContent.promise.state, 'kept');
-  assert.equal((await call('get_promise', { promise_id: 'nope' })).isError, true);
+  const missing = await call('get_promise', { promise_id: 'nope' });
+  assert.equal(missing.isError, true); assert.match(missing.content[0].text, /No promise has the id nope/);
   assert.equal((await call('search_my_files', { query: 'hotel' })).structuredContent.files.length, 0);
   assert.equal(JSON.parse(readFileSync(join(process.env.DATA_DIR, 'sweater.json'), 'utf8')).promises[0].state, 'kept', 'saved to disk');
   assert.equal((await rpc('nope/nope')).body.error.code, -32601);

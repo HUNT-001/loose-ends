@@ -98,9 +98,11 @@ async function mcpRoute(req, res) {
   }
   let msg;
   try { msg = JSON.parse(await body(req, 64_000)); } catch { return res.writeHead(400, { 'content-type': 'application/json' }).end('{"jsonrpc":"2.0","id":null,"error":{"code":-32700,"message":"Parse error"}}'); }
-  const out = await mcp(msg);
-  if (!out) return res.writeHead(202).end();
-  res.writeHead(200, { 'content-type': 'application/json', 'cache-control': 'no-store' }).end(JSON.stringify(out));
+  const t0 = Date.now(), out = await mcp(msg), text = out ? JSON.stringify(out) : '';
+  const what = [].concat(msg).map((m) => m?.method === 'tools/call' ? `tools/call ${m.params?.name}` : m?.method).join(', ');
+  console.log(`[mcp] ${what} answered in ${Date.now() - t0} ms`);
+  if (!out) return res.writeHead(202, { 'content-length': '0' }).end();
+  res.writeHead(200, { 'content-type': 'application/json', 'cache-control': 'no-store', 'content-length': Buffer.byteLength(text) }).end(text);
 }
 
 async function api(req, res, path) {
