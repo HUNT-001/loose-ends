@@ -212,7 +212,7 @@ export const server = http.createServer(async (req, res) => {
     if (!process.env.LOOSE_ENDS_URL && /^[\w.-]+\.sprites\.app$/.test(host)) publicUrl = `https://${host}`;
     // AgentMail's ping when mail arrives. It carries nothing that is trusted:
     // it only makes the sweater go and read its inbox the usual careful way.
-    if (path === '/hooks/mail') {
+    if (path === '/webhook/agentmail') { // the only path the Sprites gateway will register
       res.writeHead(200, { 'content-type': 'application/json' }).end('{"ok":true}');
       if (Date.now() - lastPoke > 10_000) { lastPoke = Date.now(); setTimeout(mailbeat, 0); }
       return;
@@ -246,7 +246,7 @@ async function mailbeat() {
     if (!(await attached()).agentmail) return;
     const fresh = await inTurn(mine, async () => {
       await mail.inbox(mine);
-      if (publicUrl) await mail.hook(mine, `${publicUrl.replace(/\/+$/, '')}/hooks/mail`).catch((e) => console.error('[mail] webhook', e.message));
+      if (publicUrl) await mail.hook(mine, `${publicUrl.replace(/\/+$/, '')}/webhook/agentmail`).catch((e) => console.error('[mail] webhook', e.message));
       const got = mail.owners(mine).length ? await mail.check(mine, OWNER_CTX) : [];
       save(mine);
       return got;
