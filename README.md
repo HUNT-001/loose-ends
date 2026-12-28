@@ -16,6 +16,8 @@ I built it for Fly.io Hack-mas 2026.
 - **Fills the gaps from your own files.** It searches one Box folder, `Loose Ends Library`, and only fills a gap if it can quote the line the answer came from. Prices and percentages get the same check. The quote and file are shown next to the work. If your files don't say, the gap stays, in yellow.
 - **Shows its steps.** Each step is a knitted row: what it read, chose, looked up, built and checked, including the tries it threw away.
 - **Remembers your record.** Promise Priya something after dropping the last one and it says so.
+- **Looks up public facts.** If your files don't have a fare or a price a budget needs, it searches the web with Tavily and keeps a figure only if it can quote the page, with the link.
+- **Has its own inbox.** Forward it a thread from your email. It knits in your promises, does the work and emails you the draft with the file attached. Reply `done`, `drop`, `move to Friday` or `send it to leo@example.com`, and it does that. It reads mail only from you and sends work on only to an address you typed.
 - **Wears the truth.** Kept bands light up. Moved deadlines leave a darning patch for good. Broken ones unravel over three days.
 
 Everything it can do today, and what is proven live, is in [CAPABILITIES.md](CAPABILITIES.md).
@@ -25,7 +27,7 @@ Everything it can do today, and what is proven live, is in [CAPABILITIES.md](CAP
 | | |
 |---|---|
 | Persistent disk | The sweater is one file on the Sprite. It is still there after every sleep. |
-| Sleep and wake | It costs nothing asleep. An hourly automation wakes it, it notices time has passed, and it works. |
+| Sleep and wake | It costs nothing asleep. An hourly automation wakes it, and so does new mail. It notices time has passed, and it works. |
 | Connectors | Every outside call goes through the gateway. There is no API key in the code, the environment or the disk, and a test checks that. |
 
 | Connector | Job | Without it |
@@ -34,6 +36,8 @@ Everything it can do today, and what is proven live, is in [CAPABILITIES.md](CAP
 | Deepgram | Hears you, and speaks as the sweater | Typing, and the browser's voice |
 | Box | Reads the `Loose Ends Library` folder to fill gaps. Files finished work in `Loose Ends` | Gaps stay gaps, and work stays on the Sprite |
 | Pinecone | Searches your files, and your past promises, by meaning | Matches words |
+| AgentMail | Its own inbox: forwarded threads in, drafts out to you, replies settle promises | No email |
+| Tavily | Public facts for budgets and plans, each quoted with its link | Gaps stay gaps |
 
 Each is optional and is discovered at runtime. The care label in the app says which are really attached.
 

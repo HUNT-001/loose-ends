@@ -15,6 +15,7 @@ h1 { font: 400 clamp(25px, 3vw, 44px)/.95 Chango, Impact, sans-serif; color: var
 #speak { margin-top: 6px; background: none; color: var(--red); padding: 4px 0; border: 0; text-decoration: underline; min-height: 28px; }
 #time { position: absolute; left: 28px; bottom: 20px; display: flex; gap: 14px; align-items: center; flex-wrap: wrap; }
 #time .plain { color: #fff; }
+#sound { position: absolute; right: 20px; bottom: 20px; color: #fff; }
 .side { background: var(--cream); padding: 28px clamp(18px, 2.4vw, 36px) 40px; border-left: 12px solid; border-image: repeating-linear-gradient(180deg, var(--pink) 0 22px, var(--gold) 22px 44px, var(--green) 44px 66px) 12; }
 h2 { font: 400 20px/1.2 Chango, Impact, sans-serif; margin: 30px 0 10px; }
 label { font-weight: 700; }
@@ -102,7 +103,8 @@ summary { cursor: pointer; font-weight: 700; padding: 10px 0; }
 #wool b { white-space: nowrap; }
 #wool .off { color: var(--dim); font-weight: 400; }
 #mode { font-size: 15px; margin: 12px 0; }
-#login input { flex: 1; width: auto; min-width: 0; }
+#login input, #mailme input { flex: 1; width: auto; min-width: 0; }
+#mailme label { font-size: 14px; }
 @media (max-width: 900px) {
   body { font-size: 16px; }
   main { display: block; }
@@ -111,6 +113,7 @@ summary { cursor: pointer; font-weight: 700; padding: 10px 0; }
   .portrait header p { font-size: 14px; }
   #bubble { right: 12px; top: 12px; max-width: 50%; font-size: 14px; padding: 9px 12px; }
   #time { left: 16px; right: 16px; bottom: 12px; gap: 8px; }
+  #sound { bottom: auto; top: 14px; right: 12px; }
   .side { border-left: 0; border-top: 12px solid; border-image: repeating-linear-gradient(90deg, var(--pink) 0 22px, var(--gold) 22px 44px, var(--green) 44px 66px) 12; }
   .me { margin-left: 0; }
 }

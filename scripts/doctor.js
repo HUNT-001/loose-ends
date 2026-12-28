@@ -3,6 +3,9 @@
 import { complete } from '../lib/brain.js';
 import { call, connectors } from '../lib/gateway.js';
 import { fileAway, learn, nearest, recall, remember, speak, unlearn } from '../lib/partners.js';
+import { search } from '../lib/web.js';
+import { load } from '../lib/store.js';
+import { inbox } from '../lib/mail.js';
 
 const found = await connectors(true);
 const tests = {
@@ -15,6 +18,8 @@ const tests = {
       return `wrote ${url}, ${back === said ? 'and read it back' : 'but what came back was different'}`;
     } catch (e) { throw new Error(`wrote ${url}, but could not read it back, so the library will not work: ${e.message}`); }
   },
+  agentmail: async () => { const s = load(), had = s.mail?.address, m = await inbox({ ...s }); return `the sweater's inbox is ${m.address}${had ? '' : ' (new; the server will use this same one)'}`; },
+  tavily: async () => { const r = await search('Hyderabad to Goa train fare sleeper class', 2); return r.length ? `${r.length} pages, first from ${r[0].file}` : 'searched, but no pages came back'; },
   pinecone: async () => { const p = { id: 'doctor', what: 'Test the wool', who: '', state: 'kept', moves: 0, due: 0, closed: 0 }; await remember(p); await recall(p); await learn([{ id: 'doctor', file: 'doctor', text: 'Test the wool' }]); await new Promise((r) => setTimeout(r, 5000)); const near = await nearest('wool test', 3); await unlearn(['doctor']); return `wrote and read a memory; file search ${near.includes('doctor') ? 'works' : 'did not find its test passage yet (new entries can take a while)'}`; },
 };
 let ok = 0;

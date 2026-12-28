@@ -55,15 +55,59 @@ function stitch(hex, v) {
   sprites.set(key, c); return c;
 }
 
+// Sounds, made on the spot with Web Audio. A wobbly, detuned Jingle Bells
+// (1857, public domain) that sags when a band unravels, and a kazoo fanfare
+// when one is kept. Silent until the first click, as browsers require.
+let ac = null, muted = false;
+try { muted = localStorage.getItem('loose-ends-quiet') === '1'; } catch { /* storage can be off */ }
+const wake = () => { try { ac ??= new AudioContext(); if (ac.state === 'suspended') ac.resume(); } catch { /* no audio */ } };
+addEventListener('pointerdown', wake, { once: false, passive: true });
+function note(f, at, len, { type = 'sawtooth', bend = 1, vol = .07, wob = 0 } = {}) {
+  const o = ac.createOscillator(), g = ac.createGain(), lp = ac.createBiquadFilter(), t = ac.currentTime + at;
+  o.type = type; o.frequency.setValueAtTime(f, t); o.frequency.exponentialRampToValueAtTime(f * bend, t + len);
+  if (wob) { const l = ac.createOscillator(), lg = ac.createGain(); l.frequency.value = 6; lg.gain.value = f * wob; l.connect(lg).connect(o.frequency); l.start(t); l.stop(t + len); }
+  lp.type = 'lowpass'; lp.frequency.value = 1400;
+  g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(vol, t + .02); g.gain.exponentialRampToValueAtTime(.0008, t + len);
+  o.connect(lp).connect(g).connect(ac.destination); o.start(t); o.stop(t + len + .05);
+}
+export const sound = {
+  get muted() { return muted; },
+  toggle() { muted = !muted; try { localStorage.setItem('loose-ends-quiet', muted ? '1' : '0'); } catch { /* fine */ } if (!muted) { wake(); this.play('happy'); } return muted; },
+  play(kind) {
+    if (muted || !ac || ac.state !== 'running') return;
+    if (kind === 'sad') { // E E E, E E E, E G C D E, each a little flatter and slower
+      const tune = [330, 330, 330, 0, 330, 330, 330, 0, 330, 392, 262, 294, 330];
+      let at = 0; tune.forEach((f, i) => { const sag = 1 - i * .012, len = .16 + i * .018; if (f) note(f * sag, at, len, { bend: .97, wob: .02 }); at += len; });
+      note(330 * .85, at, 1.1, { bend: .5, wob: .04, vol: .08 }); // the last note slides away
+    } else if (kind === 'happy') {
+      [523, 659, 784, 1047].forEach((f, i) => note(f, i * .08, .22, { type: 'square', vol: .045, wob: .015 }));
+      note(1568, .34, .5, { type: 'triangle', vol: .05 });
+    } else if (kind === 'knit') note(880, 0, .07, { type: 'triangle', vol: .03 });
+  },
+};
+
 export function mount(canvas, onPick) {
   const ctx = canvas.getContext('2d'), calm = matchMedia('(prefers-reduced-motion: reduce)');
   let bands = [], now = 0, shown = new Map(), knitted = new Map(), body = null, bodyKey = '', yarns = new Map(), lit = null, view = null, mouse = [0, 0], blink = 0;
+  // Ugliness: stitches that fall off and pile up, moths, a wince, confetti.
+  let bits = [], wince = 0, was = new Map();
   const rows = () => Math.max(5, bands.length) * BAND;
 
   function set(promises, t, instant) {
     now = t;
     bands = promises.filter((p) => p.state !== 'dropped' || t - p.closed < 48 * HOUR).slice(-8);
-    for (const p of bands) if (!shown.has(p.id)) { shown.set(p.id, instant ? frayed(p, now) : 0); knitted.set(p.id, instant ? 1 : 0); }
+    for (const p of bands) if (!shown.has(p.id)) { shown.set(p.id, instant ? frayed(p, now) : 0); knitted.set(p.id, instant ? 1 : 0); if (!instant) sound.play('knit'); }
+    // What changed since last time decides the noise it makes.
+    let sad = false, happy = false;
+    for (const p of promises) {
+      const before = was.get(p.id), f = frayed(p, now);
+      if (before && !instant) {
+        if (p.state === 'kept' && before.state !== 'kept') { happy = true; confetti(p); }
+        else if (f > before.f + .04) sad = true;
+      }
+      was.set(p.id, { state: p.state, f });
+    }
+    if (sad) { wince = performance.now(); sound.play('sad'); } else if (happy) sound.play('happy');
     for (const id of [...yarns.keys()]) if (!bands.some((p) => p.id === id)) yarns.delete(id);
     bodyKey = '';
     canvas.setAttribute('aria-label', `A knitted sweater. ${bands.map((p) => `${p.knit}: ${p.state === 'kept' ? 'kept, lit up' : frayed(p, now) > .1 ? 'unravelling' : 'intact'}`).join('. ')}`);
@@ -154,15 +198,20 @@ export function mount(canvas, onPick) {
     let busy = !bodyKey;
     for (const p of bands) {
       const goal = frayed(p, now), at = shown.get(p.id), k = knitted.get(p.id);
-      if (Math.abs(goal - at) > .001) { shown.set(p.id, calm.matches ? goal : Math.abs(goal - at) < .008 ? goal : at + Math.sign(goal - at) * Math.max(.007, Math.abs(goal - at) * .05)); busy = true; }
+      if (Math.abs(goal - at) > .001) {
+        const next = calm.matches ? goal : Math.abs(goal - at) < .008 ? goal : at + Math.sign(goal - at) * Math.max(.007, Math.abs(goal - at) * .05);
+        if (next > at && !calm.matches && body) drop(p, bands.indexOf(p), Math.min(6, Math.ceil((next - at) * W * BAND / 3)));
+        shown.set(p.id, next); busy = true;
+      }
       if (k < 1) { knitted.set(p.id, calm.matches ? 1 : Math.min(1, k + .014)); busy = true; }
     }
     if (busy) { redraw(); bodyKey = 'ok'; }
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0); backdrop(w, h);
+    const shake = calm.matches ? 0 : Math.max(0, 1 - (t - wince) / 900);
     const small = w < 620, padT = small ? 150 : 128, padB = small ? 66 : 78, armW = 168;
     const s = Math.min((w - 20) / (body.w + armW * 2), (h - padT - padB) / (body.h + 62)), ox = (w - body.w * s) / 2, oy = padT + 44 * s + Math.max(0, (h - padT - padB - (body.h + 62) * s) / 2);
     view = { s, ox, oy };
-    ctx.translate(ox, oy); ctx.scale(s, s);
+    ctx.translate(ox + Math.sin(t / 28) * 7 * shake, oy); ctx.rotate(Math.sin(t / 45) * .012 * shake); ctx.scale(s, s);
     ctx.fillStyle = 'rgb(8 3 30 / .45)'; ctx.beginPath(); ctx.ellipse(body.w / 2, body.h + 20, body.w * .62, 15, 0, 0, 7); ctx.fill();
     const breathe = calm.matches ? 0 : Math.sin(t / 1400) * .012;
     for (const side of [-1, 1]) { ctx.save(); ctx.translate(side < 0 ? 20 : body.w - 20, 22); ctx.scale(side, 1); ctx.rotate(-.27 - breathe); ctx.drawImage(body.sleeve, -10, -4, SLEEVE * SX + 4, body.sh); pom(SLEEVE * SX / 2 - 10, body.sh + 3, 15, '#2ff3e0', side + 5); ctx.restore(); }
@@ -181,6 +230,48 @@ export function mount(canvas, onPick) {
       if (p.id === lit) { ctx.strokeStyle = '#fff'; ctx.lineWidth = 3; ctx.setLineDash([9, 6]); ctx.strokeRect(-3, y - 1, body.w + 7, BAND * SY + 2); ctx.setLineDash([]); }
     });
     bands.forEach((p, i) => yarn(p, i, body.h + 24));
+    fall(body.h + 24);
+    bands.forEach((p, i) => { if (p.state === 'open' && frayed(p, now) > .3) moth(p, i, t); });
+  }
+
+  // A stitch that came loose falls, bounces once and lies on the floor.
+  function drop(p, i, n) {
+    const col = Math.floor(holes(p) / BAND), [bg, fg] = COLORS[p.color % COLORS.length];
+    for (let k = 0; k < n; k++) bits.push({ x: (W - col) * SX + (Math.random() - .5) * 8, y: (5 + i * BAND + Math.random() * BAND) * SY, vx: (Math.random() - .3) * 2.2, vy: -Math.random() * 2, c: Math.random() < .25 ? fg : bg, r: Math.random() * 6, vr: (Math.random() - .5) * .3, rest: 0 });
+    if (bits.length > 260) bits.splice(0, bits.length - 260);
+  }
+  function confetti(p) {
+    const i = bands.indexOf(p); if (i < 0 || calm.matches) return;
+    const cols = ['#ff3b3b', '#ffe45c', '#46ff7a', '#4ac6ff', '#ff6ad5', '#fff'];
+    for (let k = 0; k < 70; k++) bits.push({ x: Math.random() * W * SX, y: (5 + i * BAND + BAND / 2) * SY, vx: (Math.random() - .5) * 6, vy: -3 - Math.random() * 5, c: cols[k % cols.length], r: Math.random() * 6, vr: (Math.random() - .5) * .5, rest: 0, paper: true });
+  }
+  function fall(floor) {
+    for (const b of bits) {
+      if (b.rest > 0) { b.rest++; continue; }
+      b.vy += b.paper ? .12 : .35; b.vx *= b.paper ? .97 : .99; b.x += b.vx + (b.paper ? Math.sin(b.y / 9) * .6 : 0); b.y += b.vy; b.r += b.vr;
+      if (b.y > floor - 2) { b.y = floor - 2 - Math.random() * 3; if (Math.abs(b.vy) > 3 && !b.bounced) { b.vy *= -.35; b.bounced = true; } else b.rest = 1; }
+    }
+    bits = bits.filter((b) => !b.paper || b.rest < 200);
+    for (const b of bits) {
+      ctx.save(); ctx.translate(b.x, b.y); ctx.rotate(b.r); ctx.globalAlpha = b.paper && b.rest ? Math.max(0, 1 - b.rest / 200) : 1;
+      if (b.paper) { ctx.fillStyle = b.c; ctx.fillRect(-3, -1.5, 6, 3); }
+      else { ctx.strokeStyle = shade(b.c, .55); ctx.lineWidth = 3.4; ctx.lineCap = 'round'; ctx.beginPath(); ctx.moveTo(-2.5, -3); ctx.lineTo(0, 3); ctx.lineTo(2.5, -3); ctx.stroke();
+        ctx.strokeStyle = b.c; ctx.lineWidth = 2.2; ctx.beginPath(); ctx.moveTo(-2.5, -3); ctx.lineTo(0, 3); ctx.lineTo(2.5, -3); ctx.stroke(); }
+      ctx.restore();
+    }
+    ctx.globalAlpha = 1;
+  }
+  // A moth that has found a late band and is eating it.
+  function moth(p, i, t) {
+    const col = Math.floor(holes(p) / BAND), k = p.color + i, hx = (W - col) * SX, hy = (5 + i * BAND + BAND / 2) * SY;
+    const x = hx + Math.sin(t / 470 + k) * 34 + Math.sin(t / 130 + k) * 4, y = hy + Math.cos(t / 360 + k * 2) * 18, flap = calm.matches ? 1 : .25 + Math.abs(Math.sin(t / 45 + k));
+    ctx.save(); ctx.translate(x, y); ctx.rotate(Math.sin(t / 300 + k) * .4); ctx.scale(1.7, 1.7);
+    for (const side of [-1, 1]) { ctx.save(); ctx.scale(side, flap); ctx.fillStyle = '#b9a588'; ctx.strokeStyle = '#5c4a35'; ctx.lineWidth = 1.2;
+      ctx.beginPath(); ctx.ellipse(8, -3, 9, 6, -.5, 0, 7); ctx.fill(); ctx.stroke(); ctx.beginPath(); ctx.ellipse(6, 5, 6, 4, .5, 0, 7); ctx.fill(); ctx.stroke();
+      ctx.fillStyle = '#5c4a35'; ctx.beginPath(); ctx.arc(9, -3, 1.6, 0, 7); ctx.fill(); ctx.restore(); }
+    ctx.fillStyle = '#4a3a29'; ctx.beginPath(); ctx.ellipse(0, 1, 2.6, 8, 0, 0, 7); ctx.fill();
+    ctx.strokeStyle = '#4a3a29'; ctx.lineWidth = 1; ctx.beginPath(); ctx.moveTo(-1, -6); ctx.quadraticCurveTo(-5, -12, -8, -11); ctx.moveTo(1, -6); ctx.quadraticCurveTo(5, -12, 8, -11); ctx.stroke();
+    ctx.restore();
   }
   const at = (e) => { const r = canvas.getBoundingClientRect(), y = ((e.clientY - r.top - view.oy) / view.s) / SY - 5, x = (e.clientX - r.left - view.ox) / view.s; return x > 0 && x < body.w ? bands[Math.floor(y / BAND)] : null; };
   addEventListener('pointermove', (e) => { const r = canvas.getBoundingClientRect(); mouse = [e.clientX - r.left, e.clientY - r.top]; });

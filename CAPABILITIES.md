@@ -29,6 +29,8 @@ Each promise becomes one knitted band on an ugly sweater, with its name and a li
 | **Move it:** a darning patch stays on the band for good | Tested |
 | **Let it go:** the band unravels and disappears after 2 days | Tested |
 | **Not a promise:** removes it without a trace | Tested |
+| Stitches that come loose fall off and pile up on the floor. Moths find any band more than a day late and eat it. The sweater winces when a band unravels, and throws confetti when one is kept. | Tested |
+| Plays a detuned, sagging Jingle Bells when something unravels and a kazoo fanfare when it's kept. Silent until the first click; **Sound on/off** is remembered | Tested |
 | Googly eyes follow the cursor. Motion turns off for people who ask their system for reduced motion. | Tested |
 | Speaks its lines, with Deepgram's voice or the browser's | Live (Deepgram made speech on the Sprite) |
 
@@ -61,6 +63,14 @@ Each promise becomes one knitted band on an ugly sweater, with its name and a li
 | Looks up each remaining gap separately. Accepts an answer only if the quote is really in the file and the value is really in the quote. | Tested |
 | Shows every filled fact with its file and the exact quote, under **Found in your files**. Dates, names and amounts the work took from a file are quoted too, even when the model did not say so | Tested |
 
+## 4b. Fill gaps from the web
+
+| What | Status |
+|---|---|
+| When your files don't have a public fact a deck, document or budget needs (a train fare, hotel rate, entry fee), it searches the web with Tavily in your country | Tested |
+| Same rule as files: a value is kept only if the page's text contains the quote and the quote contains the value. Shown with the page's link under **Found on the web** | Tested |
+| Never used for messages to people, or for anything about your own plans. At most 6 lookups per piece of work and 60 searches a day | Tested |
+
 ## 5. Work on its own
 
 | What | Status |
@@ -69,6 +79,17 @@ Each promise becomes one knitted band on an ugly sweater, with its name and a li
 | An hourly scheduled wake, so this happens while you are away. Each wake runs `scripts/tick.js`, which does the due work one promise at a time and lets the Sprite sleep again. | Tested; schedule not set yet |
 | Remembers your track record ("You dropped the last one for Priya") from similar past promises | Tested (with Pinecone: not attached) |
 | Shows every step as a knitted row while it works, including attempts it threw away, and keeps them under **How I did this** | Live (steps printed by try-files) |
+
+## 5b. Its own inbox (AgentMail)
+
+| What | Status |
+|---|---|
+| Gets its own email address on first start (shown on the care label) | Tested |
+| Forward it a thread from your own address and it knits in your promises, starts the work at once, and emails you the finished draft with the file attached | Tested |
+| Reads mail only from the address you save on the page. Mail from anyone else is labelled `ignored` and never shown to the model | Tested |
+| Reply to the draft email with `done`, `drop`, `move to Friday 5pm` or `send it to name@example.com` | Tested |
+| Sends work on only to an address you typed in your own reply, copies you, and refuses while any gap is still blank | Tested |
+| AgentMail pings the Sprite when mail arrives, which wakes it. The ping is not trusted; it only makes the sweater check its inbox | Tested |
 
 ## 6. From other AI agents (MCP)
 
@@ -86,7 +107,7 @@ Each promise becomes one knitted band on an ugly sweater, with its name and a li
 | Visitors never reach your promises, files, Box or Pinecone | Tested |
 | Limits per visitor: 14 model or voice calls, 3 files of 1 MB, 30 promises, gone after 3 hours. Limit for all visitors together: 400 calls a day. | Tested |
 | You sign in with an owner key, made on first start | Tested |
-| A public web address | Not live yet: service and public URL not set up |
+| A public web address | Live |
 
 ## 8. Safety
 
@@ -98,7 +119,7 @@ Each promise becomes one knitted band on an ugly sweater, with its name and a li
 
 | Command (inside the Sprite) | What it does |
 |---|---|
-| `npm test` | 24 automated tests, against a fake gateway |
+| `npm test` | 26 automated tests, against a fake gateway |
 | `npm run doctor` | Calls each connector for real and says what is wrong |
 | `npm run try-files` | Makes a deck, a document and a spreadsheet with the real model, files them in Box, and prints what is inside each |
 | `npm run score` | Marks it on 25 hand-labelled messages and 10 gaps (about 30 model requests) |

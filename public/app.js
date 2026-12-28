@@ -1,4 +1,4 @@
-import { COLORS, mount } from '/sweater.js';
+import { COLORS, mount, sound } from '/sweater.js';
 const $ = (id) => document.getElementById(id);
 const el = (tag, cls, text) => { const n = document.createElement(tag); if (cls) n.className = cls; if (text !== undefined) n.textContent = text; return n; };
 const tz = new Date().getTimezoneOffset();
@@ -83,7 +83,7 @@ function work(p) {
     card.append(acts); d.append(card);
   }
   if (p.draft.sources?.length) {
-    const g = el('div', 'proof'); g.append(el('b', '', 'Found in your files'));
+    const g = el('div', 'proof'), web = p.draft.sources.some((x) => x.web), mine = p.draft.sources.some((x) => !x.web); g.append(el('b', '', web && mine ? 'Found in your files and on the web' : web ? 'Found on the web' : 'Found in your files'));
     const ul = el('ul'); ul.append(...p.draft.sources.map((x) => { const li = el('li'), q = el('q', '', x.quote); li.append(el('b', '', x.value), x.name ? ` ${x.name}, from ` : ' from ', toFile(x), x.where ? `, ${x.where}: ` : ': ', q); return li; }));
     g.append(ul); d.append(g);
   } else if (p.draft.from?.length) { const g = el('p', 'dim', 'Built from '); p.draft.from.forEach((x, i) => g.append(i ? ', ' : '', toFile(x))); d.append(g); }
@@ -126,6 +126,12 @@ function paint() {
     if (s.real) box.textContent = !s.connectors.box ? 'needs Box' : n ? `${n} in Loose Ends Library` : 'add some to Loose Ends Library';
     else s.library.forEach((f, i) => box.append(i ? ', ' : '', toFile({ file: f.name.replace(/^sample-|\.\w+$/g, '').replace(/-/g, ' '), url: `/${f.name}` })));
     li.append(el('span', '', s.real ? 'Your files, in Box' : 'Sample files'), box); if (!s.real) li.className = 'wide'; $('wool').append(li); }
+  { const li = el('li'); li.append(el('span', '', 'Web facts'), el('b', s.connectors.tavily ? '' : 'off', s.connectors.tavily ? 'Tavily, quoted with links' : 'files only')); $('wool').append(li); }
+  { const li = el('li', 'wide'), b = el('b', s.connectors.agentmail && s.mail?.address ? '' : 'off'); // its own inbox, owner only
+    b.textContent = !s.connectors.agentmail ? 'off' : !s.real ? 'AgentMail, owner only' : !s.mail?.address ? 'AgentMail, setting up' : `${s.mail.address}${s.mail.email ? '' : ' (add your email below)'}`;
+    li.append(el('span', '', 'Its own inbox'), b); $('wool').append(li); }
+  $('mailme').hidden = !(s.real && s.connectors.agentmail);
+  if (s.real && document.activeElement !== $('email')) $('email').value = s.mail?.email || '';
   $('mode').textContent = s.real ? 'This is your sweater. 100% guilt, do not tumble dry.' : 'This is a sample to play with. Do not put anything private in it.';
   $('mic').hidden = !(s.connectors.deepgram && navigator.mediaDevices && window.MediaRecorder);
   $('time').hidden = s.real; $('login').hidden = s.real; $('logout').hidden = !s.real;
@@ -138,6 +144,9 @@ $('text').onkeydown = (e) => { if (e.key === 'Enter' && (e.metaKey || e.ctrlKey)
 $('skip').onclick = () => run($('skip'), 'skip', {});
 $('reset').onclick = () => { first = true; open = null; sweater.light(null); run(null, 'reset', {}); };
 $('login').onsubmit = async (e) => { e.preventDefault(); try { await api('login', { key: $('key').value }); location.reload(); } catch (x) { $('error').textContent = x.message; $('error').scrollIntoView({ block: 'center' }); } };
+const tune = () => { $('sound').textContent = sound.muted ? 'Sound off' : 'Sound on'; $('sound').setAttribute('aria-pressed', String(!sound.muted)); };
+tune(); $('sound').onclick = () => { sound.toggle(); tune(); };
+$('mailme').onsubmit = (e) => { e.preventDefault(); run($('mailme').querySelector('button'), 'email', { email: $('email').value }); };
 $('logout').onclick = async () => { await api('logout', {}); location.reload(); };
 
 let playing = null;

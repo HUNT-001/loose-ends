@@ -11,6 +11,8 @@ Needs flyctl 0.5.34 or later. Replace `ORG` with your organization.
    - Box (Continue with Box)
    - Deepgram (project key)
    - Pinecone (API key; the index is created for you)
+   - AgentMail (API key; the sweater makes its own inbox)
+   - Tavily (API key; used only to fill public facts like fares and prices)
 3. **Code**, inside the Sprite:
    ```sh
    fly sprites console -o ORG -s loose-ends
@@ -44,7 +46,8 @@ Needs flyctl 0.5.34 or later. Replace `ORG` with your organization.
    claude mcp add --transport http loose-ends https://YOUR-SPRITE-URL/mcp --header "Authorization: Bearer YOUR-OWNER-KEY"
    ```
    Then ask it "what do I owe this week?". The key gives full access to your sweater, so keep it out of shared configs.
-8. **Score it**, inside the Sprite: `npm run score`. It uses about 30 model requests, so not on the same day as a demo if you are on the free model.
+8. **Email**, on the page: sign in, and under the care label save **your** email. The sweater then reads mail only from it and sends drafts only to it. Its own address is on the care label. Forward it a chat where you promised something, and the finished draft arrives in your inbox. Reply `done`, `drop`, `move to Friday 5pm` or `send it to name@example.com`.
+9. **Score it**, inside the Sprite: `npm run score`. It uses about 30 model requests, so not on the same day as a demo if you are on the free model.
 
 ## Settings
 

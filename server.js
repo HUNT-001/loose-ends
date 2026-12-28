@@ -10,6 +10,7 @@ import { MIME } from './lib/files.js';
 import { boxLibrary, sampleLibrary } from './lib/library.js';
 import { vault } from './lib/vault.js';
 import { mcpServer } from './lib/mcp.js';
+import * as mail from './lib/mail.js';
 import { HOUR } from './lib/when.js';
 
 const PORT = Number(process.env.PORT || 8080);
@@ -83,10 +84,11 @@ const view = async (ctx) => ({
   promises: ctx.s.promises, log: ctx.s.log.slice(0, 25), connectors: await attached(),
   working: Object.fromEntries(ctx.s.promises.filter((p) => agent.progress.has(p.id)).map((p) => [p.id, agent.progress.get(p.id)])),
   library: ctx.library.names(),
+  mail: ctx.real ? { address: ctx.s.mail?.address || '', email: ctx.s.email || '' } : null,
   limits: ctx.real ? null : { files: VISITOR_FILES },
 });
 const finish = async (ctx) => { if (ctx.real) save(mine); return view(ctx); };
-const mcp = mcpServer({ ctx: OWNER_CTX, inTurn, save: () => save(mine), version: '1.0.0' });
+const mcp = mcpServer({ ctx: OWNER_CTX, inTurn, save: () => { save(mine); setTimeout(mailbeat, 0); }, version: '1.0.0' });
 const tooManyKeys = () => { if (Date.now() - badKeys.at > 10 * 60_000) badKeys = { at: Date.now(), n: 0 }; return badKeys.n >= 20; };
 async function mcpRoute(req, res) {
   if (req.method !== 'POST') return res.writeHead(405, { allow: 'POST' }).end();
@@ -169,8 +171,18 @@ async function api(req, res, path) {
     return inTurn(s, async () => { s.shift += 24 * HOUR; agent.log(s, 'A day went by. I woke up and checked.'); await agent.tick(s, ctx, 2); return finish(ctx); });
   }
   if (path === 'reset') { if (real) throw fail(403, 'Not on the real one.'); ctx.vault.clear(); ctx.box.s = agent.demo(s.tz); ctx.s = ctx.box.s; return view(ctx); }
+  if (path === 'email') {
+    if (!real) throw fail(403, 'Only the owner can give the sweater an email.');
+    const email = String(b.email || '').trim().toLowerCase();
+    if (email && !/^[^\s@<>"]+@[^\s@<>"]+\.[a-z]{2,}$/i.test(email)) throw fail(400, 'That does not look like an email address.');
+    s.email = email;
+    agent.log(s, email ? `I will only read mail from ${email}, and only send drafts there.` : 'Forgot your email. I will read no mail.');
+    setTimeout(mailbeat, 0);
+    return finish(ctx);
+  }
   if (path === 'tick') { // max 1 lets scripts/tick.js go one promise at a time
     spend(ctx);
+    if (real) await mailbeat();
     const max = Math.max(1, Math.min(4, Number(b.max) || 4));
     return inTurn(s, async () => { const did = await agent.tick(s, ctx, max); return { ...(await finish(ctx)), did }; });
   }
@@ -196,6 +208,15 @@ export const server = http.createServer(async (req, res) => {
   try {
     if (path === '/healthz') return res.end('warm');
     if (path === '/mcp') return await mcpRoute(req, res);
+    const host = String(req.headers['x-forwarded-host'] || req.headers.host || '');
+    if (!process.env.LOOSE_ENDS_URL && /^[\w.-]+\.sprites\.app$/.test(host)) publicUrl = `https://${host}`;
+    // AgentMail's ping when mail arrives. It carries nothing that is trusted:
+    // it only makes the sweater go and read its inbox the usual careful way.
+    if (path === '/hooks/mail') {
+      res.writeHead(200, { 'content-type': 'application/json' }).end('{"ok":true}');
+      if (Date.now() - lastPoke > 10_000) { lastPoke = Date.now(); setTimeout(mailbeat, 0); }
+      return;
+    }
     if (path.startsWith('/api/')) {
       const out = await api(req, res, path.slice(5));
       if (!res.headersSent) res.writeHead(200, { 'content-type': 'application/json', 'cache-control': 'no-store' }).end(JSON.stringify(out));
@@ -215,14 +236,36 @@ export const server = http.createServer(async (req, res) => {
 
 // The heartbeat. A Sprite sleeps between uses; a scheduled automation wakes it,
 // this timer notices time has passed, and the sweater gets on with it.
+// The inbox. Mail from the owner is read, new promises are worked on at once,
+// and finished drafts go back to the owner to check.
+let mailing = false, lastPoke = 0, publicUrl = process.env.LOOSE_ENDS_URL || '';
+async function mailbeat() {
+  if (mailing) return;
+  mailing = true;
+  try {
+    if (!(await attached()).agentmail) return;
+    const fresh = await inTurn(mine, async () => {
+      await mail.inbox(mine);
+      if (publicUrl) await mail.hook(mine, `${publicUrl.replace(/\/+$/, '')}/hooks/mail`).catch((e) => console.error('[mail] webhook', e.message));
+      const got = mail.owners(mine).length ? await mail.check(mine, OWNER_CTX) : [];
+      save(mine);
+      return got;
+    });
+    for (const p of fresh.slice(0, 2)) await inTurn(mine, async () => { if (agent.isOpen(p) && !p.draft) await agent.work(mine, p, OWNER_CTX); save(mine); });
+    await inTurn(mine, async () => { if (await mail.notify(mine, OWNER_CTX)) save(mine); });
+  } catch (e) { console.error('[mail]', e.message); }
+  finally { mailing = false; }
+}
+setInterval(mailbeat, 60_000).unref();
+
 let ticking = false;
 async function heartbeat() {
   if (ticking || Date.now() - mine.lastTick < 25 * 60_000 || !mine.promises.some(agent.isOpen)) return;
   ticking = true;
-  try { await inTurn(mine, async () => { await agent.tick(mine, OWNER_CTX, 4); save(mine); }); }
+  try { await inTurn(mine, async () => { await agent.tick(mine, OWNER_CTX, 4); save(mine); }); await mailbeat(); }
   catch (e) { console.error('[heartbeat]', e.message); }
   finally { ticking = false; }
 }
 setInterval(heartbeat, 20_000).unref();
 
-server.listen(PORT, () => { console.log(`Loose Ends is being worn on :${server.address().port}`); heartbeat(); });
+server.listen(PORT, () => { console.log(`Loose Ends is being worn on :${server.address().port}`); heartbeat(); setTimeout(mailbeat, 3000); });

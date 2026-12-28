@@ -18,6 +18,7 @@
     <canvas id="sweater" role="img" aria-label="A knitted sweater with one band for each promise"></canvas>
     <div id="bubble"><p id="say" aria-live="polite"></p><button id="speak" type="button">Hear it</button></div>
     <div id="time"><button id="skip" type="button">Skip a day</button><span id="clock"></span><button id="reset" type="button" class="plain">Start over</button></div>
+    <button id="sound" type="button" class="plain" aria-pressed="true">Sound on</button>
   </section>
 
   <section class="side">
@@ -41,6 +42,7 @@
       <ul id="wool"></ul>
       <p id="mode"></p>
       <form id="login"><label for="key">Owner key</label><div class="row"><input id="key" type="password" autocomplete="current-password"><button type="submit">Wear mine</button></div></form>
+      <form id="mailme" hidden><label for="email">Your email. The sweater reads mail only from it and sends drafts only to it</label><div class="row"><input id="email" type="email" autocomplete="email"><button type="submit">Save</button></div></form>
       <button id="logout" type="button" class="plain" hidden>Take it off</button>
     </footer>
   </section>
