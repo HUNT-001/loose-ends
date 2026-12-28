@@ -18,6 +18,8 @@ I built it for Fly.io Hack-mas 2026.
 - **Remembers your record.** Promise Priya something after dropping the last one and it says so.
 - **Wears the truth.** Kept bands light up. Moved deadlines leave a darning patch for good. Broken ones unravel over three days.
 
+Everything it can do today, and what is proven live, is in [CAPABILITIES.md](CAPABILITIES.md).
+
 ## How it uses Sprites
 
 | | |

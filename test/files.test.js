@@ -67,7 +67,10 @@ test('each kind of file opens again with everything in it', async () => {
 
 test('the check catches text that would spill and sums that do not add up', async () => {
   const crowded = readPlan(JSON.stringify({ kind: 'slides', file: { title: 'T', slides: [{ title: 'A', bullets: Array(6).fill('word '.repeat(31).trim()) }] } }));
-  await assert.rejects(build(crowded), /too much text/);
+  const fitted = await build(crowded); // too many long points: the last ones go, rather than the slide failing
+  const xml = await (await JSZip.loadAsync(fitted.buf)).file('ppt/slides/slide2.xml').async('string');
+  const kept = (xml.match(/<a:buChar/g) || []).length;
+  assert.ok(kept >= 1 && kept < 6, `kept ${kept} of 6 points`);
   const plan = readPlan(JSON.stringify(sheet), { source: SRC });
   const zip = await JSZip.loadAsync(await makeSpreadsheet(plan));
   zip.file('xl/worksheets/sheet1.xml', (await zip.file('xl/worksheets/sheet1.xml').async('string')).replace('<v>12200</v>', '<v>99</v>'));

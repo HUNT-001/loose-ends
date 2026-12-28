@@ -104,6 +104,7 @@ test('the whole chain, as a visitor sees it', async (t) => {
   const agent = await import('../lib/agent.js'), { vault } = await import('../lib/vault.js');
   const s = agent.blank(), p = { id: 'x', what: 'Send Leo the Goa trip budget', who: 'Leo', quote: "I'll send Leo the Goa trip budget", knit: 'GOA', state: 'open', moves: 0, made: 0, due: Date.now() + 9e6, record: '' };
   await agent.work(s, p, { real: false, vault: vault(mkdtempSync(join(tmpdir(), 'le-v-'))), library: sampleLibrary });
+  assert.match(gw.seen.find((x) => /Do the promised work/.test(x.body)).body, /Where they live: UTC\+00:00, probably the UK/);
   assert.deepEqual(p.draft.steps.map((x) => x.name), ['Looked in your files', 'Chose a spreadsheet', 'Read it back and rewrote it', 'Looked up the gaps', 'Built the .xlsx', 'Opened it again and checked it']);
   assert.equal(p.draft.file.preview.sum, 'Total 18,200, each of 4: 4,550');
   assert.deepEqual(p.draft.checks, ['Food: about 6,000']);

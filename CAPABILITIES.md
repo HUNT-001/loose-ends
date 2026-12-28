@@ -1,0 +1,102 @@
+# What Loose Ends can do
+
+Status as of 28 December 2026.
+
+- **Live:** done for real on the Sprite, through the real connectors.
+- **Tested:** passes the automated tests, but has not run on the Sprite yet.
+- **Not live yet:** the code is written, but a setup step is still missing.
+
+## 1. Hear promises
+
+| What | Status |
+|---|---|
+| Finds what *you* promised in a sentence or a pasted chat. Ignores other people's promises, vague wishes and things already done. Up to 8 promises per message. | Tested |
+| In a chat, tells your lines from other people's by the name you give it | Tested |
+| Turns "by Friday", "tomorrow at 9am", "3rd Jan" into a due time in your own time zone. With no time given, it picks one and says so. | Tested |
+| Drops any promise the model can't back with an exact quote from your text | Tested |
+| Skips a promise that is already on the sweater | Tested |
+| Works without a model, by pattern matching. It is much weaker: 7 of 16 test promises found. | Tested |
+| Voice input: speak a promise and Deepgram turns it into text | Deepgram attached; voice input needs the public page to try |
+
+## 2. Wear them
+
+Each promise becomes one knitted band on an ugly sweater, with its name and a little picture knitted in.
+
+| What | Status |
+|---|---|
+| A band starts to fray a day before its deadline, then unravels letter by letter over the next 3 days. The loose yarn falls to the floor. | Tested |
+| **Kept it:** the band lights up | Tested |
+| **Move it:** a darning patch stays on the band for good | Tested |
+| **Let it go:** the band unravels and disappears after 2 days | Tested |
+| **Not a promise:** removes it without a trace | Tested |
+| Googly eyes follow the cursor. Motion turns off for people who ask their system for reduced motion. | Tested |
+| Speaks its lines, with Deepgram's voice or the browser's | Live (Deepgram made speech on the Sprite) |
+
+## 3. Do the work
+
+**Do it for me** turns a promise into the finished thing.
+
+| What | Status |
+|---|---|
+| Chooses what to make: slides, a document, a spreadsheet, or a message | Live |
+| **Slides (.pptx):** cover plus content slides, with big-number, side-by-side and bullet layouts, speaker notes, and a closing next-step slide. Every slide is measured so no text spills over. | Live (layouts tested; the first live deck used them) |
+| **Documents (.docx):** summary first, headings that make a point, tables for schedules and costs, next steps with who and when | Live |
+| **Spreadsheets (.xlsx):** real formulas, a total row and a per-person split. Guessed amounts are in orange and listed for you to check. | Live (the per-person split worked live) |
+| Uses figures, prices and examples for where you live, worked out from your time zone | Tested |
+| Proposes sensible defaults marked "(suggested)" instead of leaving blanks. Leaves a yellow gap only for what only you can know. | Live |
+| Never invents links or email addresses. A note to a person never contains an amount you didn't give. | Tested |
+| **Checks its own work:** reopens every file, counts slides, checks text fits, recomputes every total. Retries once with the reason, then falls back to a message and says why. | Live |
+| **Second draft:** rereads the work as the recipient would and rewrites the weak parts. Skipped when the first draft took over 75 seconds. | Tested (skipped live, because the free model was slow) |
+| If a promise goes late, writes an honest apology note and keeps the file you already have | Tested |
+| Files finished work in a `Loose Ends` folder in your Box | Live |
+
+## 4. Fill gaps from your own files
+
+| What | Status |
+|---|---|
+| Reads one Box folder, `Loose Ends Library`, and never looks anywhere else in your Box | Live |
+| Reads .txt, .md, .csv, .docx, .xlsx, .pptx and PDFs with real text: up to 60 files, 8 MB each. Only fetches a file again when it changes. | Live (txt and md); other types tested |
+| Searches by exact words, and by meaning with Pinecone. The two rankings are merged. | Words: live. Meaning: Pinecone not attached |
+| Shows the relevant passages to the model before it plans | Live (hotel name and dates came from the Box file) |
+| Looks up each remaining gap separately. Accepts an answer only if the quote is really in the file and the value is really in the quote. | Tested |
+| Shows every filled fact with its file and the exact quote, under **Found in your files** | Tested |
+
+## 5. Work on its own
+
+| What | Status |
+|---|---|
+| Every 25 minutes while awake, does the work for anything due within a day, and writes the late note for anything that just went late | Tested |
+| An hourly scheduled wake, so this happens while you are away | Not live yet: schedule not set |
+| Remembers your track record ("You dropped the last one for Priya") from similar past promises | Tested (with Pinecone: not attached) |
+| Shows every step as a knitted row while it works, including attempts it threw away, and keeps them under **How I did this** | Live (steps printed by try-files) |
+
+## 6. Judges and visitors
+
+| What | Status |
+|---|---|
+| Each visitor gets a private sample sweater, 3 made-up files to search, and a **Skip a day** button to watch time pass | Tested |
+| Visitors never reach your promises, files, Box or Pinecone | Tested |
+| Limits per visitor: 14 model or voice calls, 3 files of 1 MB, 30 promises, gone after 3 hours. Limit for all visitors together: 400 calls a day. | Tested |
+| You sign in with an owner key, made on first start | Tested |
+| A public web address | Not live yet: service and public URL not set up |
+
+## 7. Safety
+
+- No API key is stored anywhere on the Sprite. Every outside call goes through Sprites connectors, and a test checks that no request carries a key.
+- Text from chats, files and the model is treated as data. The model sends only data, and the code builds every file. Nothing the model writes is run.
+- Wrong owner keys are rate-limited, cookies are HttpOnly, the page has a strict Content Security Policy, and changes must come from the page itself.
+
+## 8. Checking it yourself
+
+| Command (inside the Sprite) | What it does |
+|---|---|
+| `npm test` | 22 automated tests, against a fake gateway |
+| `npm run doctor` | Calls each connector for real and says what is wrong |
+| `npm run try-files` | Makes a deck, a document and a spreadsheet with the real model, files them in Box, and prints what is inside each |
+| `npm run score` | Marks it on 25 hand-labelled messages and 10 gaps (about 30 model requests) |
+
+## Known limits
+
+- On free models each file takes from 40 seconds to over 3 minutes, and some calls time out. Free models allow 50 requests a day in total, shared with visitors.
+- Pinecone is attached, but not yet working through the gateway.
+- Not yet live: the always-on service, the public URL and the hourly wake.
