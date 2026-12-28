@@ -117,3 +117,20 @@ summary { cursor: pointer; font-weight: 700; padding: 10px 0; }
   .side { border-left: 0; border-top: 12px solid; border-image: repeating-linear-gradient(90deg, var(--pink) 0 22px, var(--gold) 22px 44px, var(--green) 44px 66px) 12; }
   .me { margin-left: 0; }
 }
+.watch { display: block; width: 100%; margin: 14px 0 18px; background: var(--red); color: #fff; }
+#replay { margin: auto; width: min(680px, 94vw); max-height: 88vh; border: 3px solid var(--red); border-radius: 14px; padding: 20px 24px; }
+#replay::backdrop { background: rgb(12 6 36 / .75); }
+#replay form { position: sticky; top: -20px; display: flex; justify-content: flex-end; }
+#replay h3 { margin: 18px 0 8px; }
+#replay .said { display: block; font-style: italic; }
+#replay pre { white-space: pre-wrap; }
+.knitin { animation: knitin .45s ease-out; }
+@keyframes knitin { from { opacity: 0; transform: translateY(8px); } }
+.risk { font-weight: 700; }
+.watch[hidden] { display: none; }
+.getit { margin-top: 10px; }
+.getit a.download { display: inline-block; }
+#replay .proof, #replay .needs { margin-top: 12px; }
+#record { margin-top: 22px; }
+#record[hidden] { display: none; }
+#record ul { padding-left: 20px; }

@@ -32,9 +32,11 @@
       </div>
       <p id="error" role="alert"></p>
     </form>
+    <button id="watch" type="button" class="watch" hidden></button>
     <h2 id="count"></h2>
     <ol id="list"></ol>
     <details id="settled" hidden><summary></summary><ol></ol></details>
+    <div id="record" hidden><h2></h2><ul></ul></div>
     <h2>What I did while you weren't looking</h2>
     <ul id="log"></ul>
     <footer class="care">
@@ -43,10 +45,12 @@
       <p id="mode"></p>
       <form id="login"><label for="key">Owner key</label><div class="row"><input id="key" type="password" autocomplete="current-password"><button type="submit">Wear mine</button></div></form>
       <form id="mailme" hidden><label for="email">Your email. The sweater reads mail only from it and sends drafts only to it</label><div class="row"><input id="email" type="email" autocomplete="email"><button type="submit">Save</button></div></form>
+      <button id="morning" type="button" class="plain" hidden>Send me the morning note now</button>
       <button id="logout" type="button" class="plain" hidden>Take it off</button>
     </footer>
   </section>
 </main>
+<dialog id="replay" aria-label="How the sweater did a piece of work"><form method="dialog"><button class="plain">Close</button></form><div id="replaybody"></div></dialog>
 <script type="module" src="/app.js"></script>
 </body>
 </html>

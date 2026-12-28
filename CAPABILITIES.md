@@ -91,6 +91,18 @@ Each promise becomes one knitted band on an ugly sweater, with its name and a li
 | Sends work on only to an address you typed in your own reply, copies you, and refuses while any gap is still blank | Tested |
 | AgentMail pings the Sprite when mail arrives, which wakes it. The ping is not trusted; it only makes the sweater check its inbox | Tested |
 
+## 5c. It learns how you slip
+
+- Counts your settled promises: overall, per person, per due weekday. No model involved, and nothing is said until a group has at least three.
+- A promise like the ones you usually miss is flagged, and the work starts two days ahead instead of one.
+- Visitors see this with made-up history, labelled as made up.
+
+## 5d. Morning voice note
+
+- Once a day, on the first wake between 8am and noon your time, it writes what is coming loose, has Deepgram speak it, and emails the mp3 to you only.
+- **Send me the morning note now** sends one straight away. Without Deepgram it arrives as text.
+- It depends on the Sprite being woken in the morning (the hourly schedule).
+
 ## 6. From other AI agents (MCP)
 
 | What | Status |
@@ -109,6 +121,8 @@ Each promise becomes one knitted band on an ugly sweater, with its name and a li
 | You sign in with an owner key, made on first start | Tested |
 | A public web address | Live |
 
+**Watch it work.** The owner can pin one finished piece of work with **Show this to visitors**. Visitors replay how it was done: what was heard, each step with its real timing, the quotes, the gaps and the file. Email addresses and Box links are removed, but names and quoted text are public, so pick a made-up example.
+
 ## 8. Safety
 
 - No API key is stored anywhere on the Sprite. Every outside call goes through Sprites connectors, and a test checks that no request carries a key.
@@ -119,7 +133,7 @@ Each promise becomes one knitted band on an ugly sweater, with its name and a li
 
 | Command (inside the Sprite) | What it does |
 |---|---|
-| `npm test` | 26 automated tests, against a fake gateway |
+| `npm test` | 29 automated tests, against a fake gateway |
 | `npm run doctor` | Calls each connector for real and says what is wrong |
 | `npm run try-files` | Makes a deck, a document and a spreadsheet with the real model, files them in Box, and prints what is inside each |
 | `npm run score` | Marks it on 25 hand-labelled messages and 10 gaps (about 30 model requests) |

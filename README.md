@@ -22,6 +22,10 @@ I built it for Fly.io Hack-mas 2026.
 
 Everything it can do today, and what is proven live, is in [CAPABILITIES.md](CAPABILITIES.md).
 
+- **Learns how you slip.** If you usually miss promises to someone, or ones due on a certain day, it says so and starts early.
+- **Morning voice note.** What is coming loose, spoken and emailed to you.
+- **Watch it work.** Visitors can replay a real run the owner chose to show.
+
 ## How it uses Sprites
 
 | | |

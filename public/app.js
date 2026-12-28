@@ -31,9 +31,10 @@ function button(text, fn, cls) { const b = el('button', cls, text); b.type = 'bu
 function row(p) {
   const li = el('li', p.id === open ? 'lit' : ''); li.id = `p-${p.id}`;
   const what = el('p', 'what'), sw = el('i'); sw.style.background = COLORS[p.color % COLORS.length][0]; what.append(sw, el('span', '', p.what)); li.append(what);
-  if (p.state !== 'open') { li.append(el('p', 'due', p.state === 'kept' ? (p.closed > p.due ? 'Kept, a bit late' : 'Kept') : 'Let go')); return li; }
+  if (p.state !== 'open') { li.append(el('p', 'due', p.state === 'kept' ? (p.closed > p.due ? 'Kept, a bit late' : 'Kept') : 'Let go')); if (state.real && p.draft) li.append(button('Show this to visitors', (b) => show(b, p), 'plain')); return li; }
   li.append(el('p', now() > p.due ? 'due late' : 'due', `${p.who ? `To ${p.who}. ` : ''}${when(p)}${p.guessed ? ". You never said when, so I picked" : ''}`));
   if (p.record) li.append(el('p', 'note', p.record));
+  if (p.risk) li.append(el('p', 'note risk', `${p.risk} I will start this one a day early.`));
   const acts = el('div', 'acts'), go = (a) => (b) => run(b, `promise/${p.id}/${a}`, {});
   acts.append(button('Kept it', go('keep'), 'main'));
   acts.append(p.draft ? button(p.id === open ? 'Hide the work' : 'See the work', () => { open = open === p.id ? null : p.id; sweater.light(open); paint(); })
@@ -63,6 +64,15 @@ const KIND = { slides: 'Slides', document: 'Document', spreadsheet: 'Spreadsheet
 function work(p) {
   const d = el('div', 'draft'), f = p.draft.file;
   if (f) {
+    const card = fileCard(f, `/api/file/${f.id}`);
+    if (p.draft.box) { const b = el('a', '', 'Open in Box'); b.href = p.draft.box; b.target = '_blank'; b.rel = 'noopener'; card.lastChild.append(b); }
+    d.append(card);
+  }
+  if (p.draft.sources?.length) d.append(proof(p.draft.sources));
+  else if (p.draft.from?.length) { const g = el('p', 'dim', 'Built from '); p.draft.from.forEach((x, i) => g.append(i ? ', ' : '', toFile(x))); d.append(g); }
+  return rest(d, p, f);
+}
+function fileCard(f, href) {
     const card = el('div', 'file'), head = el('p', 'fname');
     head.append(el('b', `tag ${f.ext}`, f.ext.toUpperCase()), el('span', '', f.name), el('small', '', `${KIND[f.kind]}, ${Math.max(1, Math.round(f.size / 1024))} KB`));
     card.append(head);
@@ -78,15 +88,15 @@ function work(p) {
       if (f.preview.first) card.append(el('p', 'dim', f.preview.first));
     }
     const acts = el('p', 'getit'), a = el('a', 'download', `Download .${f.ext}`);
-    a.href = `/api/file/${f.id}`; a.setAttribute('download', f.name); acts.append(a);
-    if (p.draft.box) { const b = el('a', '', 'Open in Box'); b.href = p.draft.box; b.target = '_blank'; b.rel = 'noopener'; acts.append(b); }
-    card.append(acts); d.append(card);
-  }
-  if (p.draft.sources?.length) {
-    const g = el('div', 'proof'), web = p.draft.sources.some((x) => x.web), mine = p.draft.sources.some((x) => !x.web); g.append(el('b', '', web && mine ? 'Found in your files and on the web' : web ? 'Found on the web' : 'Found in your files'));
-    const ul = el('ul'); ul.append(...p.draft.sources.map((x) => { const li = el('li'), q = el('q', '', x.quote); li.append(el('b', '', x.value), x.name ? ` ${x.name}, from ` : ' from ', toFile(x), x.where ? `, ${x.where}: ` : ': ', q); return li; }));
-    g.append(ul); d.append(g);
-  } else if (p.draft.from?.length) { const g = el('p', 'dim', 'Built from '); p.draft.from.forEach((x, i) => g.append(i ? ', ' : '', toFile(x))); d.append(g); }
+    a.href = href; a.setAttribute('download', f.name); acts.append(a);
+    card.append(acts); return card;
+}
+function proof(sources) {
+    const g = el('div', 'proof'), web = sources.some((x) => x.web), mine = sources.some((x) => !x.web); g.append(el('b', '', web && mine ? 'Found in your files and on the web' : web ? 'Found on the web' : 'Found in your files'));
+    const ul = el('ul'); ul.append(...sources.map((x) => { const li = el('li'), q = el('q', '', x.quote); li.append(el('b', '', x.value), x.name ? ` ${x.name}, from ` : ' from ', x.url ? toFile(x) : el('span', '', x.file), x.where ? `, ${x.where}: ` : ': ', q); return li; }));
+    g.append(ul); return g;
+}
+function rest(d, p, f) {
   if (p.draft.gaps?.length) {
     const g = el('div', 'needs'); g.append(el('b', '', 'Needs you'));
     const ul = el('ul'); ul.append(...p.draft.gaps.map((x) => el('li', '', x))); g.append(ul, el('p', '', 'Only you know these. They are highlighted in yellow.')); d.append(g);
@@ -102,11 +112,42 @@ function work(p) {
   if (p.draft.text) foot.append(button('Copy', async (b) => { await navigator.clipboard.writeText(p.draft.text); b.textContent = 'Copied'; }));
   if (!f && p.draft.box) { const a = el('a', '', 'Open in Box'); a.href = p.draft.box; a.target = '_blank'; a.rel = 'noopener'; foot.append(a); }
   foot.append(button('Do it again', (b) => doWork(b, p)));
+  if (state.real) foot.append(button('Show this to visitors', (b) => show(b, p)));
   d.append(foot);
   if (p.draft.steps?.length) { const h = el('details', 'how'), ol = el('ol', 'chain'); ol.append(...p.draft.steps.map(link)); h.append(el('summary', '', 'How I did this'), ol); d.append(h); }
   return d;
 }
 // The sweater narrates while it works: the server reports each step.
+function show(b, p) {
+  if (!confirm(`Anyone visiting your sweater will be able to see and download the work for "${p.what}", including what was quoted from your files. Email addresses and Box links are removed. Show it?`)) return;
+  run(b, 'tour', { id: p.id });
+}
+// The replay: a recording of one real run, revealed a line at a time.
+let playing_tour = 0;
+async function watch() {
+  const t = await api('tour'), box = $('replay'), body = $('replaybody'), run_ = ++playing_tour;
+  if (!t.what) return;
+  const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  body.replaceChildren(); box.showModal();
+  const add = async (node, pause = 650) => { if (run_ !== playing_tour || !box.open) throw 0; body.append(node); if (!calm) { node.classList.add('knitin'); node.scrollIntoView({ block: 'nearest', behavior: 'smooth' }); await new Promise((r) => setTimeout(r, pause)); } };
+  try {
+    await add(el('p', 'dim', `A recording of a real run on ${fmt(t.at, { day: 'numeric', month: 'long' })}. The timings are the real ones; the replay is faster.`));
+    await add(el('h3', '', `${t.what}${t.who ? ` (for ${t.who})` : ''}`));
+    if (t.quote) await add(el('q', 'said', t.quote), 900);
+    const trail = el('ol', 'trail'); await add(trail, 0);
+    for (const x of t.trail) { const li = el('li'); li.append(el('time', '', fmt(x.at, { weekday: 'short', hour: 'numeric', minute: '2-digit' })), el('span', '', ` ${x.text}${x.via ? ` (${x.via})` : ''}`)); trail.append(li); if (!calm) await new Promise((r) => setTimeout(r, 450)); }
+    if (t.steps.length) {
+      await add(el('h3', '', 'How it did the work'), 300);
+      const ol = el('ol', 'chain'); await add(ol, 0);
+      for (const x of t.steps) { if (run_ !== playing_tour || !box.open) return; ol.append(link(x)); ol.lastChild.scrollIntoView({ block: 'nearest' }); if (!calm) await new Promise((r) => setTimeout(r, 700)); }
+    }
+    if (t.file) await add(fileCard(t.file, '/api/tour/file'));
+    if (t.sources.length) await add(proof(t.sources));
+    if (t.gaps.length) { const g = el('div', 'needs'), ul = el('ul'); ul.append(...t.gaps.map((x) => el('li', '', x))); g.append(el('b', '', 'Left for the human'), ul); await add(g); }
+    if (t.text) await add(el('pre', '', t.text), 0);
+    if (state.real) await add(button('Stop showing this', async (b) => { box.close(); await run(b, 'tour', {}); }, 'plain'), 0);
+  } catch (e) { if (e) throw e; }
+}
 async function doWork(b, p) {
   const live = el('ol', 'chain live'); live.setAttribute('aria-live', 'polite'); live.append(el('li', 'now', 'Picking up the needles'));
   document.getElementById(`p-${p.id}`)?.append(live);
@@ -131,6 +172,10 @@ function paint() {
     b.textContent = !s.connectors.agentmail ? 'off' : !s.real ? 'AgentMail, owner only' : !s.mail?.address ? 'AgentMail, setting up' : `${s.mail.address}${s.mail.email ? '' : ' (add your email below)'}`;
     li.append(el('span', '', 'Its own inbox'), b); $('wool').append(li); }
   $('mailme').hidden = !(s.real && s.connectors.agentmail);
+  $('morning').hidden = !(s.real && s.connectors.agentmail && s.mail?.email);
+  $('watch').hidden = !s.tour; $('watch').textContent = `Watch it work: ${s.tour}`;
+  $('record').hidden = !s.insights.length; $('record').querySelector('ul').replaceChildren(...s.insights.map((x) => el('li', '', x)));
+  $('record').querySelector('h2').textContent = s.real ? 'Your track record' : 'Track record (made-up history)';
   if (s.real && document.activeElement !== $('email')) $('email').value = s.mail?.email || '';
   $('mode').textContent = s.real ? 'This is your sweater. 100% guilt, do not tumble dry.' : 'This is a sample to play with. Do not put anything private in it.';
   $('mic').hidden = !(s.connectors.deepgram && navigator.mediaDevices && window.MediaRecorder);
@@ -147,6 +192,8 @@ $('login').onsubmit = async (e) => { e.preventDefault(); try { await api('login'
 const tune = () => { $('sound').textContent = sound.muted ? 'Sound off' : 'Sound on'; $('sound').setAttribute('aria-pressed', String(!sound.muted)); };
 tune(); $('sound').onclick = () => { sound.toggle(); tune(); };
 $('mailme').onsubmit = (e) => { e.preventDefault(); run($('mailme').querySelector('button'), 'email', { email: $('email').value }); };
+$('watch').onclick = () => watch().catch((e) => { $('error').textContent = e.message; });
+$('morning').onclick = () => run($('morning'), 'morning', {});
 $('logout').onclick = async () => { await api('logout', {}); location.reload(); };
 
 let playing = null;

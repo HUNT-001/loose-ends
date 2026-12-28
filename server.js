@@ -11,6 +11,9 @@ import { boxLibrary, sampleLibrary } from './lib/library.js';
 import { vault } from './lib/vault.js';
 import { mcpServer } from './lib/mcp.js';
 import * as mail from './lib/mail.js';
+import * as tour from './lib/tour.js';
+import { insights, risk } from './lib/record.js';
+import { morning } from './lib/morning.js';
 import { HOUR } from './lib/when.js';
 
 const PORT = Number(process.env.PORT || 8080);
@@ -81,9 +84,11 @@ function inTurn(s, fn) {
 }
 const view = async (ctx) => ({
   real: ctx.real, now: agent.clock(ctx.s), shift: ctx.s.shift, say: ctx.s.say, me: ctx.s.me,
-  promises: ctx.s.promises, log: ctx.s.log.slice(0, 25), connectors: await attached(),
+  promises: ctx.s.promises.map((p) => (p.state === 'open' ? { ...p, risk: risk(ctx.s, p) } : p)), log: ctx.s.log.slice(0, 25), connectors: await attached(),
   working: Object.fromEntries(ctx.s.promises.filter((p) => agent.progress.has(p.id)).map((p) => [p.id, agent.progress.get(p.id)])),
   library: ctx.library.names(),
+  insights: insights(ctx.s),
+  tour: tour.read(DIR)?.what || '',
   mail: ctx.real ? { address: ctx.s.mail?.address || '', email: ctx.s.email || '' } : null,
   limits: ctx.real ? null : { files: VISITOR_FILES },
 });
@@ -138,6 +143,14 @@ async function api(req, res, path) {
         'content-disposition': `attachment; filename="${file.name.replace(/[^ -~]|"/g, '_')}"; filename*=UTF-8''${encodeURIComponent(file.name)}` }).end(buf);
       return;
     }
+    if (path === 'tour') return tour.read(DIR) || {};
+    if (path === 'tour/file') { // only what the owner chose to show
+      const shown = tour.read(DIR)?.file, buf = shown && tour.file(DIR);
+      if (!buf) throw fail(404, 'Nothing is on show.');
+      res.writeHead(200, { 'content-type': MIME[shown.ext], 'content-length': buf.length, 'cache-control': 'no-store',
+        'content-disposition': `attachment; filename="${shown.name.replace(/[^ -~]|"/g, '_')}"; filename*=UTF-8''${encodeURIComponent(shown.name)}` }).end(buf);
+      return;
+    }
     throw fail(404, 'No such thread.');
   }
   if (req.method !== 'POST') throw fail(405, 'No.');
@@ -171,6 +184,23 @@ async function api(req, res, path) {
     return inTurn(s, async () => { s.shift += 24 * HOUR; agent.log(s, 'A day went by. I woke up and checked.'); await agent.tick(s, ctx, 2); return finish(ctx); });
   }
   if (path === 'reset') { if (real) throw fail(403, 'Not on the real one.'); ctx.vault.clear(); ctx.box.s = agent.demo(s.tz); ctx.s = ctx.box.s; return view(ctx); }
+  if (path === 'tour') {
+    if (!real) throw fail(403, 'Only the owner chooses what is on show.');
+    if (!b.id) { tour.unpin(DIR); return finish(ctx); }
+    const p = s.promises.find((x) => x.id === b.id);
+    if (!p?.draft) throw fail(400, 'Do the work first, then you can show it.');
+    tour.pin(DIR, p, ctx.vault, agent.clock(s));
+    agent.log(s, `Visitors can now watch how I made ${p.knit}`);
+    return finish(ctx);
+  }
+  if (path === 'morning') {
+    if (!real) throw fail(403, 'Only the owner gets a morning note.');
+    await mailbeat();
+    return inTurn(s, async () => {
+      if (!(await morning(s, { force: true }))) throw fail(400, 'I need your email saved and at least one open promise.');
+      return finish(ctx);
+    });
+  }
   if (path === 'email') {
     if (!real) throw fail(403, 'Only the owner can give the sweater an email.');
     const email = String(b.email || '').trim().toLowerCase();
@@ -253,6 +283,7 @@ async function mailbeat() {
     });
     for (const p of fresh.slice(0, 2)) await inTurn(mine, async () => { if (agent.isOpen(p) && !p.draft) await agent.work(mine, p, OWNER_CTX); save(mine); });
     await inTurn(mine, async () => { if (await mail.notify(mine, OWNER_CTX)) save(mine); });
+    await inTurn(mine, async () => { if (await morning(mine)) save(mine); });
   } catch (e) { console.error('[mail]', e.message); }
   finally { mailing = false; }
 }
