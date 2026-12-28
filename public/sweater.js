@@ -275,11 +275,12 @@ export function mount(canvas, onPick) {
     ctx.beginPath(); ctx.arc(-12, -10, 8, 0, 7); ctx.arc(-4, -16, 5, 0, 7); ctx.fill(); ctx.restore();
   }
   function mountains(w, floor, high) {
-    for (const [x, k, half, c] of [[.12, .8, .24, '#24306f'], [.48, 1, .3, '#202b66'], [.86, .86, .26, '#24306f']]) {
+    for (const [x, k, half, c] of [[.12, .8, .24, '#3d4f9c'], [.48, 1, .3, '#354690'], [.86, .86, .26, '#3d4f9c']]) {
       const px = x * w, py = floor - high * k, hw = half * w;
       poly([[px - hw, floor + 40], [px, py], [px + hw, floor + 40]], c);
+      poly([[px, py], [px + hw, floor + 40], [px + hw * .18, floor + 40]], 'rgb(10 14 60 / .28)');
       const c1 = .28, dy = (floor + 40 - py) * c1;
-      poly([[px - hw * c1, py + dy], [px, py], [px + hw * c1, py + dy], [px + hw * .12, py + dy * .76], [px + hw * .03, py + dy * 1.08], [px - hw * .1, py + dy * .8]], '#aebfee');
+      poly([[px - hw * c1, py + dy], [px, py], [px + hw * c1, py + dy], [px + hw * .12, py + dy * .76], [px + hw * .03, py + dy * 1.08], [px - hw * .1, py + dy * .8]], '#cbd8fa');
     }
   }
   function forest(w, floor, tall, c, step, seed) {
