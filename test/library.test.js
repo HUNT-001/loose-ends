@@ -69,6 +69,16 @@ test('figures taken from files while planning are allowed, and cited', () => {
   assert.deepEqual(citeFigures(plan, [passage], own).map((s) => [s.value, s.quote]), [['9000', 'Total for 2 nights: Rs 9,000']], 'my own figure needs no citation');
 });
 
+test('lines taken from files are quoted, even when the model never says so', async () => {
+  const { quoteLines } = await import('../lib/fill.js');
+  const passages = [{ file: 'workshop.md', where: '', url: '/w', text: 'When: Saturday 16 January 2027, 2 PM to 4 PM\nWhere: Maker Room 3, 12 seats\nKits cost ₹150 each.\nBring water.' }];
+  const work = 'Hi Maya, the next session is on 16 January 2027 in Maker Room 3. Kits are ₹150. Photos: [gap: attach the photos]';
+  const got = quoteLines(passages, work, "I'll send Maya the workshop photos");
+  assert.deepEqual(got.map((x) => x.quote), ['When: Saturday 16 January 2027, 2 PM to 4 PM', 'Where: Maker Room 3, 12 seats', 'Kits cost ₹150 each.']);
+  assert.equal(got[1].value, 'Maker Room 3');
+  assert.deepEqual(quoteLines(passages, 'Bring a friend in 2027.', ''), [], 'a bare year proves nothing');
+});
+
 test('the owner\'s Box folder: read once, updated when it changes, survives a restart', async (t) => {
   const files = { a1: { name: 'hotel.pdf', data: pdf('Hotel total is 9000 rupees') }, b2: { name: 'broken.docx', data: Buffer.from('not a zip') }, c3: { name: 'photo.png', data: Buffer.from('x') } };
   const gw = await fakeGateway(() => '', files); t.after(() => gw.close());

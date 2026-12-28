@@ -59,7 +59,7 @@ Each promise becomes one knitted band on an ugly sweater, with its name and a li
 | Searches by exact words, and by meaning with Pinecone. The two rankings are merged. | Words: live. Meaning: Pinecone not attached |
 | Shows the relevant passages to the model before it plans | Live (hotel name and dates came from the Box file) |
 | Looks up each remaining gap separately. Accepts an answer only if the quote is really in the file and the value is really in the quote. | Tested |
-| Shows every filled fact with its file and the exact quote, under **Found in your files** | Tested |
+| Shows every filled fact with its file and the exact quote, under **Found in your files**. Dates, names and amounts the work took from a file are quoted too, even when the model did not say so | Tested |
 
 ## 5. Work on its own
 
@@ -74,8 +74,8 @@ Each promise becomes one knitted band on an ugly sweater, with its name and a li
 
 | What | Status |
 |---|---|
-| An MCP server at `/mcp`: list, read, add and settle promises, start the work, and search your files | Tested |
-| Only the owner key gets in. Long work returns at once and is checked on later, so no client times out | Tested |
+| An MCP server at `/mcp`: list, read, add and settle promises, start the work, and search your files | Live (Claude Code listed, added and did the work on the Sprite) |
+| Only the owner key gets in. Long work returns at once and is checked on later, so no client times out | Live |
 | Each promise keeps its own timeline: when it was heard, worked on, filed, moved or kept | Tested |
 
 ## 7. Judges and visitors
@@ -98,7 +98,7 @@ Each promise becomes one knitted band on an ugly sweater, with its name and a li
 
 | Command (inside the Sprite) | What it does |
 |---|---|
-| `npm test` | 23 automated tests, against a fake gateway |
+| `npm test` | 24 automated tests, against a fake gateway |
 | `npm run doctor` | Calls each connector for real and says what is wrong |
 | `npm run try-files` | Makes a deck, a document and a spreadsheet with the real model, files them in Box, and prints what is inside each |
 | `npm run score` | Marks it on 25 hand-labelled messages and 10 gaps (about 30 model requests) |

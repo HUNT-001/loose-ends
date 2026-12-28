@@ -84,7 +84,7 @@ function work(p) {
   }
   if (p.draft.sources?.length) {
     const g = el('div', 'proof'); g.append(el('b', '', 'Found in your files'));
-    const ul = el('ul'); ul.append(...p.draft.sources.map((x) => { const li = el('li'), q = el('q', '', x.quote); li.append(el('b', '', x.value), ` ${x.name}, from `, toFile(x), x.where ? `, ${x.where}: ` : ': ', q); return li; }));
+    const ul = el('ul'); ul.append(...p.draft.sources.map((x) => { const li = el('li'), q = el('q', '', x.quote); li.append(el('b', '', x.value), x.name ? ` ${x.name}, from ` : ' from ', toFile(x), x.where ? `, ${x.where}: ` : ': ', q); return li; }));
     g.append(ul); d.append(g);
   } else if (p.draft.from?.length) { const g = el('p', 'dim', 'Built from '); p.draft.from.forEach((x, i) => g.append(i ? ', ' : '', toFile(x))); d.append(g); }
   if (p.draft.gaps?.length) {
