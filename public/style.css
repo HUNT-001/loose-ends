@@ -162,3 +162,10 @@ main { padding: 44px 0; }
 .care.card { margin-top: 0; }
 #record { margin-top: 0; }
 @media (max-width: 900px) { .trim { height: 26px; background-size: auto 26px; } .trim.low { position: static; } main { padding: 26px 0 0; } .portrait { top: 0; height: min(150vw, 640px); } .portrait header { top: 34px; } #bubble { top: 62px; } }
+#guide ol { margin: 12px 0; padding-left: 22px; }
+#guide li { margin-bottom: 12px; }
+#guide li span { display: block; margin-bottom: 6px; }
+#guide li button { background: var(--gold); }
+#guide li.done span { opacity: .6; text-decoration: line-through; }
+#guide li.done b { color: #0b7a3e; }
+#showguide { color: #fff; margin-bottom: 18px; }

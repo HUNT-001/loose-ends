@@ -182,12 +182,13 @@ function paint() {
   $('time').hidden = s.real; $('login').hidden = s.real; $('logout').hidden = !s.real;
   $('clock').textContent = fmt(now(), { weekday: 'long', day: 'numeric', month: 'short' });
   if (document.activeElement !== $('me') && s.me) $('me').value = s.me;
+  guide();
 }
 
 $('tell').onsubmit = async (e) => { e.preventDefault(); if (await run($('knit'), 'tell', { text: $('text').value, me: $('me').value })) $('text').value = ''; };
 $('text').onkeydown = (e) => { if (e.key === 'Enter' && (e.metaKey || e.ctrlKey)) $('tell').requestSubmit(); };
 $('skip').onclick = () => run($('skip'), 'skip', {});
-$('reset').onclick = () => { first = true; open = null; sweater.light(null); run(null, 'reset', {}); };
+$('reset').onclick = () => { skipped = watched = false; first = true; open = null; sweater.light(null); run(null, 'reset', {}); };
 $('login').onsubmit = async (e) => { e.preventDefault(); try { await api('login', { key: $('key').value }); location.reload(); } catch (x) { $('error').textContent = x.message; $('error').scrollIntoView({ block: 'center' }); } };
 const tune = () => { $('sound').textContent = sound.muted ? 'Sound off' : 'Sound on'; $('sound').setAttribute('aria-pressed', String(!sound.muted)); };
 tune(); $('sound').onclick = () => { sound.toggle(); tune(); };
@@ -195,6 +196,33 @@ $('mailme').onsubmit = (e) => { e.preventDefault(); run($('mailme').querySelecto
 $('watch').onclick = () => watch().catch((e) => { $('error').textContent = e.message; });
 $('morning').onclick = () => run($('morning'), 'morning', {});
 $('logout').onclick = async () => { await api('logout', {}); location.reload(); };
+
+// A short guided try for first-time visitors. Each step ticks itself off.
+const SAMPLE = "I'll send Meera the budget for our Goa trip by Friday";
+let skipped = false, watched = false, hidden = false;
+try { hidden = localStorage.getItem('guide') === 'off'; } catch { /* storage can be blocked */ }
+const sample = () => state.promises.find((p) => p.state === 'open' && /goa/i.test(p.what));
+function guide() {
+  $('guide').hidden = state.real || hidden; $('showguide').hidden = state.real || !hidden;
+  if (state.real || hidden) return;
+  const p = sample();
+  const steps = [
+    { done: !!p, text: `Make a promise: \u201c${SAMPLE}\u201d`, go: 'Try this promise', act: async (b) => { if (await run(b, 'tell', { text: SAMPLE, me: $('me').value })) { open = sample()?.id ?? open; sweater.light(open); paint(); } } },
+    { done: !!p?.draft, text: 'Let me do the work, using the sample hotel booking and train tickets.', go: 'Do it for me', off: !p,
+      act: async (b) => { const x = sample(); document.getElementById(`p-${x.id}`)?.scrollIntoView({ block: 'start', behavior: 'smooth' }); await doWork(b, x); document.getElementById(`p-${x.id}`)?.scrollIntoView({ block: 'start' }); } },
+    { done: skipped, text: 'Now ignore your promises. Skip a day and watch a row unravel.', go: 'Skip a day',
+      act: async (b) => { if (await run(b, 'skip', {})) { skipped = true; paint(); $('sweater').scrollIntoView({ block: 'center', behavior: 'smooth' }); } } },
+  ];
+  if (state.tour) steps.push({ done: watched, text: 'See a replay of a real run on the owner\u2019s sweater.', go: 'Watch it work', act: () => { watched = true; paint(); $('watch').click(); } });
+  $('guide').querySelector('ol').replaceChildren(...steps.map((s) => {
+    const li = el('li', s.done ? 'done' : ''); li.append(el('span', '', s.text));
+    if (s.done) li.append(el('b', '', 'Done'));
+    else { const b = button(s.go, s.act); b.disabled = !!s.off; li.append(b); }
+    return li;
+  }));
+}
+$('hideguide').onclick = () => { hidden = true; try { localStorage.setItem('guide', 'off'); } catch { /* fine */ } guide(); };
+$('showguide').onclick = () => { hidden = false; try { localStorage.removeItem('guide'); } catch { /* fine */ } guide(); };
 
 let playing = null;
 $('speak').onclick = async () => {
