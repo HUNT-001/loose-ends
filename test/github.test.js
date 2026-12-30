@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import http from 'node:http';
-import { mkdtempSync } from 'node:fs';
+import { mkdtempSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
@@ -14,7 +14,7 @@ test('a promise about a named repository becomes a checked pull request, and mer
     if (req.url === '/list') return send(200, ['github', 'openrouter'].map((p) => ({ provider: p, gateway_base_url: `${root}/${p}` })));
     if (req.url.startsWith('/openrouter')) return send(200, { model: 'fake', choices: [{ message: { content: JSON.stringify(replies.shift()) } }] });
     const u = req.url.replace('/github', ''); seen.push({ m: req.method, u, j });
-    if (u.startsWith('/user/repos')) return send(200, [['loose-ends', true], ['loose', true], ['secret', false]].map(([name, push]) => ({ name, full_name: `me/${name}`, default_branch: 'main', permissions: { push } })));
+    if (u === '/repos/me/loose-ends') return send(200, { name: 'loose-ends', full_name: 'me/loose-ends', default_branch: 'main' });
     if (u.includes('/git/trees/')) return send(200, { tree: [{ type: 'blob', path: 'README.md', size: README.length }, { type: 'blob', path: 'server.js', size: 9 }, { type: 'blob', path: 'node_modules/x/README.md', size: 9 }] });
     if (u.includes('/git/ref/')) return send(200, { object: { sha: 'abc' } });
     if (u.endsWith('/git/refs')) return send(201, {});
@@ -27,6 +27,9 @@ test('a promise about a named repository becomes a checked pull request, and mer
   await new Promise((r) => gw.listen(0, '127.0.0.1', r)); t.after(() => { gw.close(); gw.closeAllConnections(); });
   process.env.GATEWAY_BASE = `http://127.0.0.1:${gw.address().port}`; process.env.DATA_DIR = mkdtempSync(join(tmpdir(), 'le-gh-'));
   const agent = await import('../lib/agent.js'), { vault } = await import('../lib/vault.js');
+  writeFileSync(join(process.env.DATA_DIR, 'github-repos.txt'), 'me/loose-ends\nme/loose\n');
+  const { repoFor } = await import('../lib/github.js');
+  assert.equal(await repoFor({ what: 'Fix the README in my big-project repo', quote: '' }), null, 'not on the list'); assert.equal(seen.length, 0, 'and GitHub is not even asked');
   const s = agent.blank(), ctx = { real: true, vault: vault(join(process.env.DATA_DIR, 'v')) };
   const p = { id: 'a', what: 'Fix the install steps in the loose-ends repo', who: 'Priya', quote: "I'll fix the install steps in my loose-ends repo and open a PR tomorrow", knit: 'FIX', state: 'open', moves: 0, made: Date.now(), due: Date.now() + 9e6 };
   s.promises.push(p);
