@@ -13,6 +13,7 @@ Needs flyctl 0.5.34 or later. Replace `ORG` with your organization.
    - Pinecone (API key; the index is created for you)
    - AgentMail (API key; the sweater makes its own inbox)
    - Tavily (API key; used only to fill public facts like fares and prices)
+   - Notion, optional. Choose **Custom API**, name it `Notion`, base URL `https://api.notion.com`, and send the token in the `Authorization` header as `Bearer TOKEN`. In Notion, make an internal integration, make a page called `Loose Ends` and share it with the integration. The sweater builds the board inside it. If `doctor` cannot find it, pass its gateway address as `NOTION_GATEWAY_URL`.
 3. **Code**, inside the Sprite:
    ```sh
    fly sprites console -o ORG -s loose-ends

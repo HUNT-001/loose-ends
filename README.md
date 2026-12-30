@@ -42,6 +42,7 @@ Everything it can do today, and what is proven live, is in [CAPABILITIES.md](CAP
 | Pinecone | Searches your files, and your past promises, by meaning | Matches words |
 | AgentMail | Its own inbox: forwarded threads in, drafts out to you, replies settle promises | No email |
 | Tavily | Public facts for budgets and plans, each quoted with its link | Gaps stay gaps |
+| Notion, through a Custom API connector | A live board of your promises: status, due date, the work and what it still needs | No board |
 
 Each is optional and is discovered at runtime. The care label in the app says which are really attached.
 

@@ -13,6 +13,7 @@ import { mcpServer } from './lib/mcp.js';
 import * as mail from './lib/mail.js';
 import * as tour from './lib/tour.js';
 import * as example from './lib/example.js';
+import * as notion from './lib/notion.js';
 import { insights, risk } from './lib/record.js';
 import { morning } from './lib/morning.js';
 import { HOUR } from './lib/when.js';
@@ -40,7 +41,7 @@ function spend(ctx) {
   if (ctx.real) return;
   const on = new Date().toISOString().slice(0, 10);
   if (day.on !== on) day = { on, n: 0 };
-  if (ctx.box.used >= VISITOR_CALLS || day.n >= DAILY_CALLS) throw fail(429, 'The sample sweater is worn out for now. Clone the repo and knit your own.');
+  if (ctx.box.used >= VISITOR_CALLS || day.n >= DAILY_CALLS) throw fail(429, 'You have used all the tries on this sample sweater. You can still press "Watch it work", or run your own copy from GitHub.');
   ctx.box.used++; day.n++;
 }
 const fail = (status, message) => Object.assign(new Error(message), { status });
@@ -67,7 +68,7 @@ function setCookie(req, res, name, value, age) {
 }
 async function body(req, max) {
   const parts = []; let n = 0;
-  for await (const c of req) { n += c.length; if (n > max) throw fail(413, 'That is too much yarn at once.'); parts.push(c); }
+  for await (const c of req) { n += c.length; if (n > max) throw fail(413, 'That is too long. Please send less at once.'); parts.push(c); }
   return Buffer.concat(parts);
 }
 async function json(req) {
@@ -90,8 +91,8 @@ const jobs = new WeakMap(), dozing = new WeakSet();
 function later(ctx, fn) {
   const { s } = ctx, count = (n) => jobs.set(s, (jobs.get(s) || 0) + n);
   count(1);
-  inTurn(s, fn).catch((e) => { console.error('[job]', e.message); s.say = 'A service I lean on did not answer. Nothing was lost, try again.'; })
-    .finally(() => { count(-1); if (ctx.real) save(mine); });
+  inTurn(s, fn).catch((e) => { console.error('[job]', e.message); s.say = 'A service I depend on did not answer. Nothing was lost. Please try again.'; })
+    .finally(() => { count(-1); if (ctx.real) { save(mine); setTimeout(boardbeat, 0); } });
 }
 const view = async (ctx) => ({
   busy: jobs.get(ctx.s) > 0,
@@ -101,10 +102,11 @@ const view = async (ctx) => ({
   library: ctx.library.names(),
   insights: insights(ctx.s),
   tour: tour.read(DIR)?.what || '',
+  board: ctx.real ? ctx.s.notion?.url || '' : '',
   mail: ctx.real ? { address: ctx.s.mail?.address || '', email: ctx.s.email || '' } : null,
   limits: ctx.real ? null : { files: VISITOR_FILES },
 });
-const finish = async (ctx) => { if (ctx.real) save(mine); return view(ctx); };
+const finish = async (ctx) => { if (ctx.real) { save(mine); setTimeout(boardbeat, 0); } return view(ctx); };
 const mcp = mcpServer({ ctx: OWNER_CTX, inTurn, save: () => { save(mine); setTimeout(mailbeat, 0); }, version: '1.0.0' });
 const tooManyKeys = () => { if (Date.now() - badKeys.at > 10 * 60_000) badKeys = { at: Date.now(), n: 0 }; return badKeys.n >= 20; };
 async function mcpRoute(req, res) {
@@ -128,7 +130,7 @@ async function api(req, res, path) {
   if (req.method === 'POST' && req.headers['sec-fetch-site'] && !['same-origin', 'none'].includes(req.headers['sec-fetch-site'])) throw fail(403, 'Not from here.');
   if (path === 'login' && req.method === 'POST') {
     if (tooManyKeys()) throw fail(429, 'Too many tries. Wait ten minutes.');
-    if (!same((await json(req)).key ?? '', KEY)) { badKeys.n++; throw fail(401, 'That key does not fit.'); }
+    if (!same((await json(req)).key ?? '', KEY)) { badKeys.n++; throw fail(401, 'That key is not right.'); }
     setCookie(req, res, 'owner', OWNER, 30 * 86_400);
     return { ok: true };
   }
@@ -150,7 +152,7 @@ async function api(req, res, path) {
       // fetch another's, or the owner's.
       const file = s.promises.map((p) => p.draft?.file).find((x) => x?.id === f[1]);
       const buf = file && ctx.vault.get(file.id);
-      if (!buf) throw fail(404, 'That file has unravelled.');
+      if (!buf) throw fail(404, 'That file is no longer here.');
       res.writeHead(200, { 'content-type': MIME[file.ext], 'content-length': buf.length, 'cache-control': 'private, no-store',
         'content-disposition': `attachment; filename="${file.name.replace(/[^ -~]|"/g, '_')}"; filename*=UTF-8''${encodeURIComponent(file.name)}` }).end(buf);
       return;
@@ -171,10 +173,10 @@ async function api(req, res, path) {
     const type = (req.headers['content-type'] || '').split(';')[0];
     if (!/^(audio\/[\w.+-]+|video\/webm)$/.test(type)) throw fail(415, 'Send audio.');
     const audio = await body(req, 6_000_000);
-    if (audio.length < 1000) throw fail(400, 'I did not catch that. Hold on a little longer.');
+    if (audio.length < 1000) throw fail(400, 'I did not hear enough. Please speak a little longer.');
     spend(ctx);
     const text = await listen(audio, type);
-    if (!text) throw fail(422, 'I heard nothing. Try again, closer to the wool.');
+    if (!text) throw fail(422, 'I did not hear any words. Please try again, closer to the microphone.');
     return { text };
   }
   const b = await json(req);
@@ -184,7 +186,7 @@ async function api(req, res, path) {
     const text = typeof b.text === 'string' ? b.text.trim() : '';
     if (!text) throw fail(400, 'Tell me something first.');
     if (text.length > 12_000) throw fail(413, 'That is a very long chat. Paste the last part.');
-    if (!real && s.promises.length > 30) throw fail(429, 'This sample sweater is long enough.');
+    if (!real && s.promises.length > 30) throw fail(429, 'This sample sweater is full. Press "Start over" to empty it.');
     if (typeof b.me === 'string') s.me = b.me.trim().slice(0, 40);
     spend(ctx);
     await agent.tell(s, text, ctx);
@@ -195,7 +197,7 @@ async function api(req, res, path) {
     if (s.shift > 30 * 24 * HOUR) throw fail(400, 'That is far enough into the future.');
     spend(ctx);
     s.shift += 24 * HOUR;
-    agent.log(s, 'A day went by. I woke up and checked.');
+    agent.log(s, 'A day passed. I woke up and checked your promises.');
     agent.complain(s);
     if (!dozing.has(s)) { dozing.add(s); later(ctx, () => { dozing.delete(s); return agent.tick(s, ctx, 2); }); }
     return view(ctx);
@@ -207,7 +209,7 @@ async function api(req, res, path) {
     const p = s.promises.find((x) => x.id === b.id);
     if (!p?.draft) throw fail(400, 'Do the work first, then you can show it.');
     tour.pin(DIR, p, ctx.vault, agent.clock(s));
-    agent.log(s, `Visitors can now watch how I made ${p.knit}`);
+    agent.log(s, `Visitors can now watch how I did "${p.what}"`);
     return finish(ctx);
   }
   if (path === 'morning') {
@@ -223,7 +225,7 @@ async function api(req, res, path) {
     const email = String(b.email || '').trim().toLowerCase();
     if (email && !/^[^\s@<>"]+@[^\s@<>"]+\.[a-z]{2,}$/i.test(email)) throw fail(400, 'That does not look like an email address.');
     s.email = email;
-    agent.log(s, email ? `I will only read mail from ${email}, and only send drafts there.` : 'Forgot your email. I will read no mail.');
+    agent.log(s, email ? `I will only read mail from ${email}, and I will send your drafts there` : 'Removed your email address. I will not read any mail.');
     setTimeout(mailbeat, 0);
     return finish(ctx);
   }
@@ -282,9 +284,20 @@ export const server = http.createServer(async (req, res) => {
     if (!e.status || e.status >= 500 || /answered/.test(e.message)) console.error('[server]', path, e.message);
     const known = e.status && !/answered/.test(e.message);
     if (!res.headersSent) res.writeHead(known ? e.status : 502, { 'content-type': 'application/json' });
-    res.end(JSON.stringify({ error: known ? e.message : 'A service I lean on did not answer. Nothing was lost, try again.' }));
+    res.end(JSON.stringify({ error: known ? e.message : 'A service I depend on did not answer. Nothing was lost. Please try again.' }));
   }
 });
+
+// The Notion board, if the owner attached one. Never holds anything else up.
+let boarding = false, boardOff = 0;
+async function boardbeat() {
+  if (boarding || Date.now() < boardOff || !(await attached()).notion || boarding) return;
+  boarding = true;
+  try { if (await notion.sync(mine)) save(mine); }
+  catch (e) { console.error('[notion]', e.message); boardOff = Date.now() + 5 * 60_000; save(mine); }
+  finally { boarding = false; }
+}
+setInterval(boardbeat, 60_000).unref();
 
 // The heartbeat. A Sprite sleeps between uses; a scheduled automation wakes it,
 // this timer notices time has passed, and the sweater gets on with it.

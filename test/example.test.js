@@ -4,7 +4,7 @@ import { mkdtempSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fakeGateway } from './fake-gateway.js';
-import { readPlan } from '../lib/files.js';
+import { estimatesOf, fileName, preview, readPlan } from '../lib/files.js';
 
 const plan = { kind: 'spreadsheet', say: 'Goa! Take me.', message: 'Hi Meera, about ₹15,000 in all.', used: ['P1', 'P2'], file: { title: 'Goa trip budget',
   columns: [{ name: 'Item', type: 'text' }, { name: 'Amount', type: 'money', total: 'sum' }, { name: 'Notes', type: 'text' }],
@@ -46,4 +46,20 @@ test('the guide\'s sample is done once for real, then played back to visitors', 
   assert.equal(q, undefined, 'the same promise is not knitted twice');
   delete p.draft; const going = agent.work(s, p, { ...ctx, live: true }); agent.settle(s, p, 'keep', 0, ctx); await going;
   assert.equal(p.draft, undefined);
+});
+
+test('a budget adds up its money, not its quantities', () => {
+  const p = readPlan(JSON.stringify({ kind: 'spreadsheet', message: 'x', file: { title: 'Goa Budget \u2014 9\u201311 Jan',
+    columns: [{ name: 'Category', type: 'text' }, { name: 'Item', type: 'text' }, { name: 'Quantity', type: 'number', total: 'sum' }, { name: 'Unit Price (\u20b9)', type: 'number', total: 'sum' }, { name: 'Total (\u20b9)', type: 'number', total: 'sum' }],
+    rows: [['Stay', 'Guesthouse', 1, 9000, 9000], ['Food', 'Meals', 4, { est: 800 }, { est: 9600 }]], split: { people: 4 } } }), { source: '\u20b99,000' });
+  assert.equal(preview(p).sum, 'Total 18,600, each of 4: 4,650');
+  assert.deepEqual(estimatesOf(p), ['Meals: about 9,600']);
+  assert.match(fileName(p, 'abcd'), /^Goa Budget-9-11 Jan\.xlsx$/);
+});
+
+test('a total row from the model is not counted twice', () => {
+  const rows = [['Stay', 9000, 'booked'], ['Total deposit to pay at desk', 100, 'x'], ['Food', { est: 3200 }, '4 people'], ['Subtotal', { est: 12300 }, ''], ['Total', { est: 12300 }, 'for 4 people'], ['Per person', { est: 3075 }, '']];
+  const p = readPlan(JSON.stringify({ kind: 'spreadsheet', message: 'x', file: { title: 'Goa', columns: [{ name: 'Item', type: 'text' }, { name: 'Amount', type: 'money', total: 'sum' }, { name: 'Notes', type: 'text' }], rows, split: { people: 4 } } }), { source: '9000 100' });
+  assert.deepEqual(p.sheet.rows.map((r) => r[0].v), ['Stay', 'Total deposit to pay at desk', 'Food']);
+  assert.equal(preview(p).sum, 'Total 12,300, each of 4: 3,075');
 });

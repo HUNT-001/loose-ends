@@ -14,7 +14,7 @@ async function api(path, data, raw) {
 }
 async function run(button, path, data) {
   if (busy) return; busy = true;
-  const label = button?.textContent; if (button) { button.disabled = true; button.textContent = 'Knitting…'; }
+  const label = button?.textContent; if (button) { button.disabled = true; button.textContent = 'Working…'; }
   $('error').textContent = '';
   try { take(await api(path, data)); return true; } catch (e) { $('error').textContent = e.message; $('error').scrollIntoView({ block: 'nearest' }); return false; }
   finally { busy = false; if (button) { button.disabled = false; button.textContent = label; } }
@@ -55,7 +55,7 @@ function row(p) {
   if (moving === p.id) {
     const f = el('form', 'move'), i = el('input'); i.type = 'datetime-local'; i.required = true; i.setAttribute('aria-label', 'New time');
     i.value = new Date(Math.max(p.due, now()) + 864e5 - tz * 6e4).toISOString().slice(0, 16);
-    f.append(i, el('button', '', 'Darn it')); f.onsubmit = (e) => { e.preventDefault(); const due = new Date(i.value).getTime(); moving = null; run(f.querySelector('button'), `promise/${p.id}/move`, { due }); }; li.append(f);
+    f.append(i, el('button', '', 'Save new time')); f.onsubmit = (e) => { e.preventDefault(); const due = new Date(i.value).getTime(); moving = null; run(f.querySelector('button'), `promise/${p.id}/move`, { due }); }; li.append(f);
   }
   if (at) { const live = el('ol', 'chain live'); live.setAttribute('aria-live', 'polite'); live.append(...at.steps.map(link), el('li', 'now', at.line)); li.append(live); }
   else if (p.draft && p.id === open) li.append(work(p));
@@ -92,7 +92,7 @@ function fileCard(f, href) {
     if (f.preview.table) {
       const t = el('table'), tr = el('tr');
       // Notes go under the item, so the amounts are never pushed out of sight.
-      const cols = f.preview.table.columns, at = cols.findIndex((c, i) => i > 0 && /^(notes?|details?|comments?)$/i.test(c)), extra = (i) => (i > 0 && /^(category|status|type)$/i.test(cols[i]) ? 'extra' : '');
+      const cols = f.preview.table.columns, at = cols.findIndex((c, i) => i > 0 && /^(notes?|details?|comments?|basis.*|working.*)$/i.test(c)), extra = (i) => (i > 0 && /^(category|status|type)$/i.test(cols[i]) ? 'extra' : '');
       tr.append(...cols.flatMap((c, i) => (i === at ? [] : [el('th', extra(i), c)]))); t.append(tr);
       for (const r of f.preview.table.rows) {
         const row = el('tr');
@@ -173,8 +173,8 @@ async function doWork(b, p) {
 }
 function paint() {
   const s = state, live = s.promises.filter((p) => p.state === 'open').sort((a, b) => a.due - b.due), done = s.promises.filter((p) => p.state !== 'open').reverse(), late = live.filter((p) => p.due < now()).length;
-  $('say').textContent = Object.values(s.working)[0]?.line || s.say || 'I am bare wool. Promise somebody something.'; $('speak').hidden = !s.say;
-  $('count').textContent = live.length ? `${live.length} on the needles${late ? `, ${late} unravelling` : ''}` : 'Nothing on the needles';
+  $('say').textContent = Object.values(s.working)[0]?.line || s.say || 'I am only plain wool. Tell me something you promised.'; $('speak').hidden = !s.say;
+  $('count').textContent = live.length ? `${live.length} promise${live.length > 1 ? 's' : ''} to keep${late ? `, ${late} unravelling` : ''}` : 'No promises to keep right now';
   $('list').replaceChildren(...live.map(row));
   $('settled').hidden = !done.length; $('settled').querySelector('summary').textContent = `${done.length} finished`; $('settled').querySelector('ol').replaceChildren(...done.map(row));
   $('log').replaceChildren(...s.log.map((l) => { const li = el('li'), t = el('time', '', fmt(l.at, { weekday: 'short', hour: 'numeric', minute: '2-digit' })), d = el('div', '', l.text); if (l.via) d.append(' ', el('span', '', `(${l.via})`)); li.append(t, d); return li; }));
@@ -188,13 +188,14 @@ function paint() {
   { const li = el('li', 'wide'), b = el('b', s.connectors.agentmail && (!s.real || s.mail?.address) ? '' : 'off'); // its own inbox, owner only
     b.textContent = !s.connectors.agentmail ? 'off' : !s.real ? 'AgentMail, owner only' : !s.mail?.address ? 'AgentMail, setting up' : `${s.mail.address}${s.mail.email ? '' : ' (add your email below)'}`;
     li.append(el('span', '', 'Its own inbox'), b); $('wool').append(li); }
+  if (s.connectors.notion) { const li = el('li'), b = el('b'); if (s.board) { const a = el('a', '', 'Open in Notion'); a.href = s.board; a.target = '_blank'; a.rel = 'noopener'; b.append(a); } else b.textContent = s.real ? 'Notion, setting up' : 'Notion, owner only'; li.append(el('span', '', 'Promise board'), b); $('wool').append(li); }
   $('mailme').hidden = !(s.real && s.connectors.agentmail);
   $('morning').hidden = !(s.real && s.connectors.agentmail && s.mail?.email);
   $('watch').hidden = !s.tour; $('watch').textContent = `Watch it work: ${s.tour}`;
   $('record').hidden = !s.insights.length; $('record').querySelector('ul').replaceChildren(...s.insights.map((x) => el('li', '', x)));
   $('record').querySelector('h2').textContent = s.real ? 'Your track record' : 'Track record (made-up history)';
   if (s.real && document.activeElement !== $('email')) $('email').value = s.mail?.email || '';
-  $('mode').textContent = s.real ? 'This is your sweater. 100% guilt, do not tumble dry.' : 'This is a sample to play with. Do not put anything private in it.';
+  $('mode').textContent = s.real ? 'This is your own sweater. 100% guilt. Do not tumble dry.' : 'This is a sample to play with. Please do not type anything private.';
   $('mic').hidden = !(s.connectors.deepgram && navigator.mediaDevices && window.MediaRecorder);
   $('time').hidden = s.real; $('login').hidden = s.real; $('logout').hidden = !s.real;
   $('clock').textContent = fmt(now(), { weekday: 'long', day: 'numeric', month: 'short' });

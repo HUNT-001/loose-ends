@@ -54,7 +54,7 @@ test('the inbox: strangers are ignored, the owner\'s mail is knitted, drafts go 
   assert.equal(await mail.notify(s, ctx), 0, 'each draft is sent once');
   const note = gw.mail.sent.at(-1);
   assert.equal(note.to, 'me@example.com');
-  assert.match(note.text, /Still blank: 1 gap/); assert.match(note.text, /https:\/\/www\.goascooters\.example\/rates/);
+  assert.match(note.subject, /Almost done: .*one detail/); assert.match(note.text, /I still need one detail from you:\n- attach the photos/); assert.match(note.text, /https:\/\/www\.goascooters\.example\/rates/);
 
   gw.mail.inbox.push({ message_id: 'm3', thread_id: 't1', from: 'me@example.com', subject: 'Re', extracted_text: 'send it to maya@example.com', text: 'send it to maya@example.com\n> old', labels: ['received'] });
   await mail.check(s, ctx);
