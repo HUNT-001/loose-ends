@@ -258,5 +258,5 @@ $('mic').onclick = async () => {
   rec.start(); $('mic').textContent = 'Stop'; $('mic').setAttribute('aria-pressed', 'true');
 };
 const refresh = () => { if (!busy && moving === null && !document.hidden) api('state').then(take).catch(() => {}); };
-setInterval(refresh, 90_000); document.addEventListener('visibilitychange', refresh);
+setInterval(refresh, 300_000); document.addEventListener('visibilitychange', refresh);
 api('state').then(take).catch((e) => { $('error').textContent = e.message; });
