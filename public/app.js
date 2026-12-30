@@ -19,7 +19,16 @@ async function run(button, path, data) {
   try { take(await api(path, data)); return true; } catch (e) { $('error').textContent = e.message; $('error').scrollIntoView({ block: 'nearest' }); return false; }
   finally { busy = false; if (button) { button.disabled = false; button.textContent = label; } }
 }
-function take(s) { state = s; got = Date.now(); sweater.set(s.promises, s.now, first); first = false; paint(); }
+let seen = '', asking = null;
+function take(s) { state = s; got = Date.now(); seen = JSON.stringify({ ...s, now: 0 }); sweater.set(s.promises, s.now, first); first = false; paint(); follow(); }
+// Work goes on at the server after it answers, so keep asking until it is done.
+function follow() {
+  if (asking || !(state.busy || Object.keys(state.working).length)) return;
+  asking = setTimeout(async () => {
+    try { const s = await api('state'); if (!busy && moving === null && JSON.stringify({ ...s, now: 0 }) !== seen) { asking = null; take(s); return; } } catch { /* ask again */ }
+    asking = null; follow();
+  }, 900);
+}
 const now = () => state.now + Date.now() - got;
 const fmt = (ms, o) => new Date(ms).toLocaleString([], o);
 function when(p) {
@@ -35,9 +44,11 @@ function row(p) {
   li.append(el('p', now() > p.due ? 'due late' : 'due', `${p.who ? `To ${p.who}. ` : ''}${when(p)}${p.guessed ? ". You never said when, so I picked" : ''}`));
   if (p.record) li.append(el('p', 'note', p.record));
   if (p.risk) li.append(el('p', 'note risk', `${p.risk} I will start this one a day early.`));
+  const at = state.working[p.id];
   const acts = el('div', 'acts'), go = (a) => (b) => run(b, `promise/${p.id}/${a}`, {});
   acts.append(button('Kept it', go('keep'), 'main'));
-  acts.append(p.draft ? button(p.id === open ? 'Hide the work' : 'See the work', () => { open = open === p.id ? null : p.id; sweater.light(open); paint(); })
+  if (at) { const b = button('Working…', () => {}); b.disabled = true; acts.append(b); }
+  else acts.append(p.draft ? button(p.id === open ? 'Hide the work' : 'See the work', () => { open = open === p.id ? null : p.id; sweater.light(open); paint(); })
     : button('Do it for me', (b) => doWork(b, p)));
   acts.append(button('Move it', () => { moving = moving === p.id ? null : p.id; paint(); }), button('Let it go', go('drop')), button('Not a promise', go('remove')));
   li.append(acts);
@@ -46,7 +57,8 @@ function row(p) {
     i.value = new Date(Math.max(p.due, now()) + 864e5 - tz * 6e4).toISOString().slice(0, 16);
     f.append(i, el('button', '', 'Darn it')); f.onsubmit = (e) => { e.preventDefault(); const due = new Date(i.value).getTime(); moving = null; run(f.querySelector('button'), `promise/${p.id}/move`, { due }); }; li.append(f);
   }
-  if (p.draft && p.id === open) li.append(work(p));
+  if (at) { const live = el('ol', 'chain live'); live.setAttribute('aria-live', 'polite'); live.append(...at.steps.map(link), el('li', 'now', at.line)); li.append(live); }
+  else if (p.draft && p.id === open) li.append(work(p));
   if (p.id === open && p.trail?.length) { // each band's own story, oldest first
     const h = el('details', 'how'), ol = el('ol', 'trail');
     ol.append(...p.trail.map((t) => { const x = el('li'); x.append(el('time', '', fmt(t.at, { weekday: 'short', hour: 'numeric', minute: '2-digit' })), el('span', '', ` ${t.text}${t.via ? ` (${t.via})` : ''}`)); return x; }));
@@ -63,6 +75,7 @@ const toFile = (x) => { const a = el('a', '', x.file); a.href = x.url; a.target 
 const KIND = { slides: 'Slides', document: 'Document', spreadsheet: 'Spreadsheet' };
 function work(p) {
   const d = el('div', 'draft'), f = p.draft.file;
+  if (p.draft.replay) d.append(el('p', 'dim', `This is a saved copy of a real run from ${fmt(p.draft.replay, { day: 'numeric', month: 'long' })}, so you don\u2019t have to wait for a slow free model. Press Do it again to watch me do it live.`));
   if (f) {
     const card = fileCard(f, `/api/file/${f.id}`);
     if (p.draft.box) { const b = el('a', '', 'Open in Box'); b.href = p.draft.box; b.target = '_blank'; b.rel = 'noopener'; card.lastChild.append(b); }
@@ -78,8 +91,14 @@ function fileCard(f, href) {
     card.append(head);
     if (f.preview.table) {
       const t = el('table'), tr = el('tr');
-      tr.append(...f.preview.table.columns.map((c) => el('th', '', c))); t.append(tr);
-      for (const r of f.preview.table.rows) { const row = el('tr'); row.append(...r.map((c) => el('td', /^\[.*\]$/.test(c) ? 'gap' : /^~/.test(c) ? 'est' : '', c))); t.append(row); }
+      // Notes go under the item, so the amounts are never pushed out of sight.
+      const cols = f.preview.table.columns, at = cols.findIndex((c, i) => i > 0 && /^(notes?|details?|comments?)$/i.test(c)), extra = (i) => (i > 0 && /^(category|status|type)$/i.test(cols[i]) ? 'extra' : '');
+      tr.append(...cols.flatMap((c, i) => (i === at ? [] : [el('th', extra(i), c)]))); t.append(tr);
+      for (const r of f.preview.table.rows) {
+        const row = el('tr');
+        r.forEach((c, i) => { if (i === at) return; const td = el('td', `${/^\[.*\]$/.test(c) ? 'gap' : /^~/.test(c) ? 'est' : ''} ${extra(i)}`.trim(), c); if (!i && at > 0 && r[at]) td.append(el('small', '', r[at])); row.append(td); });
+        t.append(row);
+      }
       card.append(t);
       if (f.preview.more) card.append(el('p', 'dim', `and ${f.preview.more} more rows`));
       if (f.preview.sum) card.append(el('p', 'sum', f.preview.sum));
@@ -149,14 +168,12 @@ async function watch() {
   } catch (e) { if (e) throw e; }
 }
 async function doWork(b, p) {
-  const live = el('ol', 'chain live'); live.setAttribute('aria-live', 'polite'); live.append(el('li', 'now', 'Picking up the needles'));
-  document.getElementById(`p-${p.id}`)?.append(live);
-  const watch = setInterval(() => api('state').then((s) => { const w = s.working?.[p.id]; if (w) { $('say').textContent = w.line; b.textContent = 'Working…'; live.replaceChildren(...w.steps.map(link), el('li', 'now', w.line)); } }).catch(() => {}), 900);
-  try { if (await run(b, `promise/${p.id}/work`, {})) { open = p.id; sweater.light(open); paint(); } } finally { clearInterval(watch); live.remove(); }
+  open = p.id; sweater.light(open); // it opens by itself when it is done
+  await run(b, `promise/${p.id}/work`, {});
 }
 function paint() {
   const s = state, live = s.promises.filter((p) => p.state === 'open').sort((a, b) => a.due - b.due), done = s.promises.filter((p) => p.state !== 'open').reverse(), late = live.filter((p) => p.due < now()).length;
-  $('say').textContent = s.say || 'I am bare wool. Promise somebody something.'; $('speak').hidden = !s.say;
+  $('say').textContent = Object.values(s.working)[0]?.line || s.say || 'I am bare wool. Promise somebody something.'; $('speak').hidden = !s.say;
   $('count').textContent = live.length ? `${live.length} on the needles${late ? `, ${late} unravelling` : ''}` : 'Nothing on the needles';
   $('list').replaceChildren(...live.map(row));
   $('settled').hidden = !done.length; $('settled').querySelector('summary').textContent = `${done.length} finished`; $('settled').querySelector('ol').replaceChildren(...done.map(row));
@@ -168,7 +185,7 @@ function paint() {
     else s.library.forEach((f, i) => box.append(i ? ', ' : '', toFile({ file: f.name.replace(/^sample-|\.\w+$/g, '').replace(/-/g, ' '), url: `/${f.name}` })));
     li.append(el('span', '', s.real ? 'Your files, in Box' : 'Sample files'), box); if (!s.real) li.className = 'wide'; $('wool').append(li); }
   { const li = el('li'); li.append(el('span', '', 'Web facts'), el('b', s.connectors.tavily ? '' : 'off', s.connectors.tavily ? 'Tavily, quoted with links' : 'files only')); $('wool').append(li); }
-  { const li = el('li', 'wide'), b = el('b', s.connectors.agentmail && s.mail?.address ? '' : 'off'); // its own inbox, owner only
+  { const li = el('li', 'wide'), b = el('b', s.connectors.agentmail && (!s.real || s.mail?.address) ? '' : 'off'); // its own inbox, owner only
     b.textContent = !s.connectors.agentmail ? 'off' : !s.real ? 'AgentMail, owner only' : !s.mail?.address ? 'AgentMail, setting up' : `${s.mail.address}${s.mail.email ? '' : ' (add your email below)'}`;
     li.append(el('span', '', 'Its own inbox'), b); $('wool').append(li); }
   $('mailme').hidden = !(s.real && s.connectors.agentmail);
@@ -208,8 +225,8 @@ function guide() {
   const p = sample();
   const steps = [
     { done: !!p, text: `Make a promise: \u201c${SAMPLE}\u201d`, go: 'Try this promise', act: async (b) => { if (await run(b, 'tell', { text: SAMPLE, me: $('me').value })) { open = sample()?.id ?? open; sweater.light(open); paint(); } } },
-    { done: !!p?.draft, text: 'Let me do the work, using the sample hotel booking and train tickets.', go: 'Do it for me', off: !p,
-      act: async (b) => { const x = sample(); document.getElementById(`p-${x.id}`)?.scrollIntoView({ block: 'start', behavior: 'smooth' }); await doWork(b, x); document.getElementById(`p-${x.id}`)?.scrollIntoView({ block: 'start' }); } },
+    { done: !!p?.draft, text: 'Let me do the work, using the sample hotel booking and train tickets.', go: p && state.working[p.id] ? 'Working…' : 'Do it for me', off: !p || !!state.working[p.id],
+      act: async (b) => { const x = sample(); await doWork(b, x); document.getElementById(`p-${x.id}`)?.scrollIntoView({ block: 'start', behavior: 'smooth' }); } },
     { done: skipped, text: 'Now ignore your promises. Skip a day and watch a row unravel.', go: 'Skip a day',
       act: async (b) => { if (await run(b, 'skip', {})) { skipped = true; paint(); $('sweater').scrollIntoView({ block: 'center', behavior: 'smooth' }); } } },
   ];

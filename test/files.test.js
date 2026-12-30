@@ -141,9 +141,11 @@ test('files, through the app: retries, fallbacks, background work and visitor is
     const r = await fetch(`${root}/api/${path}`, data === undefined ? { headers: { cookie: jar } } : { method: 'POST', headers: { cookie: jar, 'content-type': 'application/json' }, body: JSON.stringify(data) });
     const c = r.headers.get('set-cookie'); if (c) jar = c.split(';')[0];
     return { status: r.status, type: r.headers.get('content-type'), body: /json/.test(r.headers.get('content-type') || '') ? await r.json() : Buffer.from(await r.arrayBuffer()) }; }; };
+  const rested = async (who) => { for (let i = 0; ; i++) { const { body } = await who('state'); if (!body.busy) return body; assert.ok(i < 400, 'the work never ended'); await new Promise((r) => setTimeout(r, 25)); } };
   const make = async (who, text) => {
     const s = (await who('tell', { text })).body, p = s.promises.at(-1);
-    return (await who(`promise/${p.id}/work`, {})).body.promises.find((x) => x.id === p.id);
+    await who(`promise/${p.id}/work`, {});
+    return (await rested(who)).promises.find((x) => x.id === p.id);
   };
 
   const a = person(), b = person();
@@ -188,7 +190,8 @@ test('files, through the app: retries, fallbacks, background work and visitor is
   const c = person();
   await c('tell', { text: "I'll send Maya a deck about tea tomorrow" });
   await c('skip', {}); // each wake does the two most urgent: the sample's Grandma and Priya rows go first
-  const after = (await c('skip', {})).body.promises.find((x) => /deck about tea/.test(x.what));
+  await rested(c); await c('skip', {});
+  const after = (await rested(c)).promises.find((x) => /deck about tea/.test(x.what));
   assert.equal(after.draft?.file?.ext, 'pptx');
 
   // Going late must not remake or lose a file they may already have checked,

@@ -12,6 +12,7 @@ import { vault } from './lib/vault.js';
 import { mcpServer } from './lib/mcp.js';
 import * as mail from './lib/mail.js';
 import * as tour from './lib/tour.js';
+import * as example from './lib/example.js';
 import { insights, risk } from './lib/record.js';
 import { morning } from './lib/morning.js';
 import { HOUR } from './lib/when.js';
@@ -82,7 +83,18 @@ function inTurn(s, fn) {
   queues.set(s, next.catch(() => {}));
   return next;
 }
+// Work can take minutes, and the proxy in front of a Sprite cuts a request off
+// after about 100 seconds. So the page gets its answer at once, the work goes on
+// here, and the page keeps asking how it is going.
+const jobs = new WeakMap(), dozing = new WeakSet();
+function later(ctx, fn) {
+  const { s } = ctx, count = (n) => jobs.set(s, (jobs.get(s) || 0) + n);
+  count(1);
+  inTurn(s, fn).catch((e) => { console.error('[job]', e.message); s.say = 'A service I lean on did not answer. Nothing was lost, try again.'; })
+    .finally(() => { count(-1); if (ctx.real) save(mine); });
+}
 const view = async (ctx) => ({
+  busy: jobs.get(ctx.s) > 0,
   real: ctx.real, now: agent.clock(ctx.s), shift: ctx.s.shift, say: ctx.s.say, me: ctx.s.me,
   promises: ctx.s.promises.map((p) => (p.state === 'open' ? { ...p, risk: risk(ctx.s, p) } : p)), log: ctx.s.log.slice(0, 25), connectors: await attached(),
   working: Object.fromEntries(ctx.s.promises.filter((p) => agent.progress.has(p.id)).map((p) => [p.id, agent.progress.get(p.id)])),
@@ -175,13 +187,18 @@ async function api(req, res, path) {
     if (!real && s.promises.length > 30) throw fail(429, 'This sample sweater is long enough.');
     if (typeof b.me === 'string') s.me = b.me.trim().slice(0, 40);
     spend(ctx);
-    return inTurn(s, async () => { await agent.tell(s, text, ctx); return finish(ctx); });
+    await agent.tell(s, text, ctx);
+    return finish(ctx);
   }
   if (path === 'skip') {
     if (real) throw fail(403, 'Real time only moves at real speed.');
     if (s.shift > 30 * 24 * HOUR) throw fail(400, 'That is far enough into the future.');
     spend(ctx);
-    return inTurn(s, async () => { s.shift += 24 * HOUR; agent.log(s, 'A day went by. I woke up and checked.'); await agent.tick(s, ctx, 2); return finish(ctx); });
+    s.shift += 24 * HOUR;
+    agent.log(s, 'A day went by. I woke up and checked.');
+    agent.complain(s);
+    if (!dozing.has(s)) { dozing.add(s); later(ctx, () => { dozing.delete(s); return agent.tick(s, ctx, 2); }); }
+    return view(ctx);
   }
   if (path === 'reset') { if (real) throw fail(403, 'Not on the real one.'); ctx.vault.clear(); ctx.box.s = agent.demo(s.tz); ctx.s = ctx.box.s; return view(ctx); }
   if (path === 'tour') {
@@ -219,14 +236,19 @@ async function api(req, res, path) {
 
   const m = /^promise\/([\w-]{36})\/(keep|move|drop|remove|work)$/.exec(path);
   if (!m) throw fail(404, 'No such thread.');
-  if (m[2] === 'work') spend(ctx);
-  return inTurn(s, async () => {
-    const p = s.promises.find((x) => x.id === m[1]);
-    if (!p) throw fail(404, 'That promise is gone.');
-    if (m[2] === 'work') await agent.work(s, p, ctx);
-    else try { agent.settle(s, p, m[2], Number(b.due), ctx); } catch (e) { throw fail(400, e.message); }
-    return finish(ctx);
-  });
+  const p = s.promises.find((x) => x.id === m[1]);
+  if (!p) throw fail(404, 'That promise is gone.');
+  if (m[2] === 'work') {
+    if (!agent.isOpen(p)) throw fail(400, 'That promise is already settled.');
+    if (!agent.progress.has(p.id)) {
+      spend(ctx);
+      agent.queued(p, jobs.get(s) > 0 ? 'Finishing another row first.' : 'Picking up the needles.');
+      later(ctx, () => agent.work(s, p, ctx));
+    }
+    return view(ctx);
+  }
+  try { agent.settle(s, p, m[2], Number(b.due), ctx); } catch (e) { throw fail(400, e.message); }
+  return finish(ctx);
 }
 
 const TYPES = { '.txt': 'text/plain; charset=utf-8', '.csv': 'text/plain; charset=utf-8', '.md': 'text/plain; charset=utf-8', '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.svg': 'image/svg+xml', '.png': 'image/png', '.woff2': 'font/woff2' };
@@ -298,5 +320,15 @@ async function heartbeat() {
   finally { ticking = false; }
 }
 setInterval(heartbeat, 20_000).unref();
+
+// The guide's sample is done for real once, so visitors need not wait for it.
+let tries = 0;
+async function rehearse() {
+  if (tries >= 4 || example.read() || !(await attached()).openrouter) return;
+  tries++;
+  try { await agent.rehearse(); console.log('[example] the guide\'s sample is ready'); } catch (e) { console.error('[example]', e.message); }
+}
+setTimeout(rehearse, 30_000).unref();
+setInterval(rehearse, 20 * 60_000).unref();
 
 server.listen(PORT, () => { console.log(`Loose Ends is being worn on :${server.address().port}`); heartbeat(); setTimeout(mailbeat, 3000); });

@@ -49,6 +49,8 @@ test('end to end, through a gateway', async (t) => {
     const r = await fetch(`${root}/api/${path}`, data === undefined ? { headers: { cookie: jar } } : { method: 'POST', headers: { cookie: jar, 'content-type': type }, body: type === 'application/json' ? JSON.stringify(data) : data });
     const c = r.headers.get('set-cookie'); if (c) jar = c.split(';')[0]; return { status: r.status, body: /json/.test(r.headers.get('content-type')) ? await r.json() : await r.text() }; }; };
 
+  const rested = async (who) => { for (let i = 0; ; i++) { const { body } = await who('state'); if (!body.busy) return body; assert.ok(i < 400, 'the work never ended'); await new Promise((r) => setTimeout(r, 25)); } };
+
   const guest = person(), other = person();
   let g = (await guest('state')).body; await other('state');
   assert.equal(g.real, false); assert.equal(g.promises.length, 5);
@@ -56,6 +58,8 @@ test('end to end, through a gateway', async (t) => {
   assert.equal(g.promises.length, 6);
   assert.equal((await other('state')).body.promises.length, 5, 'visitors must not see each other');
   g = (await guest('skip', {})).body;
+  assert.equal(g.busy, true, 'answers at once and works on afterwards');
+  g = await rested(guest);
   assert.ok(g.promises.some((p) => p.draft), 'a day passing makes it work by itself');
   assert.ok(!gw.seen.some((x) => /\/(box|pinecone)\//.test(x.url)), 'a visitor never touches the owner\'s Box or Pinecone');
   assert.equal((await guest('voice', Buffer.alloc(2000), 'audio/webm')).body.text, "I'll call Sam tomorrow");
@@ -70,6 +74,8 @@ test('end to end, through a gateway', async (t) => {
   assert.match(m.promises[0].record, /dropped 1/, 'long memory comes back');
   const id = m.promises[0].id;
   m = (await me(`promise/${id}/work`, {})).body;
+  assert.ok(m.working[id], 'the page is told it has started');
+  m = await rested(me);
   assert.equal(m.promises[0].draft.box, 'https://app.box.com/file/99', 'uses the upload path the connector accepts');
   assert.equal((await me(`promise/${id}/move`, { due: 5 })).status, 400);
   m = (await me(`promise/${id}/keep`, {})).body;

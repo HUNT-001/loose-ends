@@ -169,3 +169,9 @@ main { padding: 44px 0; }
 #guide li.done span { opacity: .6; text-decoration: line-through; }
 #guide li.done b { color: #0b7a3e; }
 #showguide { color: #fff; margin-bottom: 18px; }
+.file { overflow-x: auto; }
+.file table { display: table; overflow: visible; }
+.file td { white-space: normal; vertical-align: top; }
+.file td small { display: block; color: var(--dim); font-size: 13px; line-height: 1.35; }
+#list > li { scroll-margin-top: 64px; }
+@media (max-width: 480px) { .file .extra { display: none; } }

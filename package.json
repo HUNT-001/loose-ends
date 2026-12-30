@@ -12,7 +12,9 @@
     "test": "node --test",
     "doctor": "node scripts/doctor.js",
     "try-files": "node scripts/try-files.js",
-    "score": "node scripts/score.js"
+    "score": "node scripts/score.js",
+    "example": "node scripts/example.js",
+    "voiceover": "node scripts/voiceover.js"
   },
   "dependencies": {
     "docx": "9.21.0",
