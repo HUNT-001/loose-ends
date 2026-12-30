@@ -175,3 +175,9 @@ main { padding: 44px 0; }
 .file td small { display: block; color: var(--dim); font-size: 13px; line-height: 1.35; }
 #list > li { scroll-margin-top: 64px; }
 @media (max-width: 480px) { .file .extra { display: none; } }
+.tag.pr { background: #6b2fb3; }
+.diff { font: 13px/1.45 ui-monospace, Consolas, monospace; background: #fff; border: 1px solid #d9c49a; border-radius: 8px; padding: 8px; max-height: 260px; overflow: auto; white-space: pre-wrap; overflow-wrap: anywhere; }
+.diff span { display: block; padding: 0 6px; }
+.diff .add { background: #dff5e3; }
+.diff .del { background: #fde3e3; }
+.diff .name { font-weight: 700; }

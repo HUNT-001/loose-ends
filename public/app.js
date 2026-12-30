@@ -81,6 +81,13 @@ function work(p) {
     if (p.draft.box) { const b = el('a', '', 'Open in Box'); b.href = p.draft.box; b.target = '_blank'; b.rel = 'noopener'; card.lastChild.append(b); }
     d.append(card);
   }
+  if (p.draft.pull) {
+    const q = p.draft.pull, card = el('div', 'file'), a = el('a', 'download', q.state === 'merged' ? 'See it on GitHub' : 'Review it on GitHub'), acts = el('p', 'getit');
+    const head = el('p', 'fname'); head.append(el('b', 'tag pr', q.state === 'merged' ? 'MERGED' : 'PULL REQUEST'), el('span', '', q.title), el('small', '', `${q.repo} #${q.number}, ${q.plus} added, ${q.minus} removed`));
+    const code = el('pre', 'diff'); code.append(...q.lines.map((l) => el('span', l.startsWith('+ ') ? 'add' : l.startsWith('- ') ? 'del' : 'name', l)));
+    a.href = q.url; a.target = '_blank'; a.rel = 'noopener'; acts.append(a);
+    card.append(head, code, acts, el('p', 'dim', 'I never merge. When you merge it, I mark this promise as kept.')); d.append(card);
+  }
   if (p.draft.sources?.length) d.append(proof(p.draft.sources));
   else if (p.draft.from?.length) { const g = el('p', 'dim', 'Built from '); p.draft.from.forEach((x, i) => g.append(i ? ', ' : '', toFile(x))); d.append(g); }
   return rest(d, p, f);
@@ -189,6 +196,7 @@ function paint() {
     b.textContent = !s.connectors.agentmail ? 'off' : !s.real ? 'AgentMail, owner only' : !s.mail?.address ? 'AgentMail, setting up' : `${s.mail.address}${s.mail.email ? '' : ' (add your email below)'}`;
     li.append(el('span', '', 'Its own inbox'), b); $('wool').append(li); }
   if (s.connectors.notion) { const li = el('li'), b = el('b'); if (s.board) { const a = el('a', '', 'Open in Notion'); a.href = s.board; a.target = '_blank'; a.rel = 'noopener'; b.append(a); } else b.textContent = s.real ? 'Notion, setting up' : 'Notion, owner only'; li.append(el('span', '', 'Promise board'), b); $('wool').append(li); }
+  if (s.connectors.github) { const li = el('li'); li.append(el('span', '', 'Code'), el('b', '', s.real ? 'GitHub, pull requests only' : 'GitHub, owner only')); $('wool').append(li); }
   $('mailme').hidden = !(s.real && s.connectors.agentmail);
   $('morning').hidden = !(s.real && s.connectors.agentmail && s.mail?.email);
   $('watch').hidden = !s.tour; $('watch').textContent = `Watch it work: ${s.tour}`;

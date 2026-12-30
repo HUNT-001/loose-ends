@@ -298,6 +298,15 @@ async function boardbeat() {
   finally { boarding = false; }
 }
 setInterval(boardbeat, 60_000).unref();
+// Has somebody merged a pull request the sweater opened?
+let pulling = false;
+async function pullbeat() {
+  if (pulling || !mine.promises.some((p) => agent.isOpen(p) && p.draft?.pull?.state === 'open') || !(await attached()).github) return;
+  pulling = true;
+  try { if (await agent.watchPulls(mine, OWNER_CTX)) { save(mine); setTimeout(boardbeat, 0); } } catch (e) { console.error('[github]', e.message); }
+  finally { pulling = false; }
+}
+setInterval(pullbeat, 60_000).unref();
 
 // The heartbeat. A Sprite sleeps between uses; a scheduled automation wakes it,
 // this timer notices time has passed, and the sweater gets on with it.
@@ -344,4 +353,4 @@ async function rehearse() {
 setTimeout(rehearse, 30_000).unref();
 setInterval(rehearse, 20 * 60_000).unref();
 
-server.listen(PORT, () => { console.log(`Loose Ends is being worn on :${server.address().port}`); heartbeat(); setTimeout(mailbeat, 3000); });
+server.listen(PORT, () => { console.log(`Loose Ends is being worn on :${server.address().port}`); heartbeat(); setTimeout(mailbeat, 3000); setTimeout(pullbeat, 8000).unref(); });
