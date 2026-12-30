@@ -63,3 +63,11 @@ test('a total row from the model is not counted twice', () => {
   assert.deepEqual(p.sheet.rows.map((r) => r[0].v), ['Stay', 'Total deposit to pay at desk', 'Food']);
   assert.equal(preview(p).sum, 'Total 12,300, each of 4: 3,075');
 });
+
+test('a sheet title carries no amount, and notes use plain words', () => {
+  const mk = (title, message = 'Hi') => readPlan(JSON.stringify({ kind: 'spreadsheet', message, file: { title, columns: [{ name: 'Item', type: 'text' }, { name: 'Amount', type: 'money' }, { name: 'Notes', type: 'text' }], rows: [['Food', { est: 9600 }, '(est) 4 pax \u00d7 \u20b9400']], split: { people: 4 } } }), {});
+  assert.equal(mk('Goa Trip Budget \u2014 \u20b937,730 for 4 People, 9\u201311 Jan 2027').title, 'Goa Trip Budget for 4 People, 9\u201311 Jan 2027');
+  assert.equal(mk('Goa budget (about \u20b937,730 total)').title, 'Goa budget');
+  assert.equal(mk('\u20b937,730').title, 'Budget');
+  assert.equal(mk('Goa').sheet.rows[0][2].v, '4 people \u00d7 \u20b9400');
+});
