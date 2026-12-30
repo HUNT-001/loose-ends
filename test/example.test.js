@@ -8,14 +8,14 @@ import { estimatesOf, fileName, preview, readPlan } from '../lib/files.js';
 
 const plan = { kind: 'spreadsheet', say: 'Goa! Take me.', message: 'Hi Meera, about ₹15,000 in all.', used: ['P1', 'P2'], file: { title: 'Goa trip budget',
   columns: [{ name: 'Item', type: 'text' }, { name: 'Amount', type: 'money', total: 'sum' }, { name: 'Notes', type: 'text' }],
-  rows: [['Hotel', 9000, 'Confirmed: P1, breakfast included'], ['Food', '~6000', '4 people x 3 days x ₹500'], ['Buffer (10%)', { est: 1500 }, '10% of the rest']] } };
+  rows: [['Hotel', 9000, 'Confirmed: P1, breakfast included'], ['Train', 3200, 'Confirmed: tickets'], ['Food', '~6000', '4 people x 3 days x ₹500'], ['Buffer (10%)', { est: 1500 }, '10% of the rest']] } };
 
 test('an estimate may show its working, however the model marks it, and our passage tags never show', () => {
   const p = readPlan(JSON.stringify(plan), { source: 'Total for 2 nights: ₹9,000' });
   const text = JSON.stringify(p.sheet.rows);
   assert.doesNotMatch(text, /gap: figure|P1/);
   assert.match(text, /₹500/); assert.match(text, /10%/);
-  assert.equal(p.sheet.rows[1][1].est, true);
+  assert.equal(p.sheet.rows[2][1].est, true);
   const strict = readPlan(JSON.stringify({ ...plan, file: { ...plan.file, rows: [['Hotel', 9000, 'usually ₹12,345']] } }), { source: '₹9,000' });
   assert.match(strict.sheet.rows[0][2].v, /gap: figure/, 'a row that is not an estimate still may not make figures up');
 });
@@ -70,4 +70,10 @@ test('a sheet title carries no amount, and notes use plain words', () => {
   assert.equal(mk('Goa budget (about \u20b937,730 total)').title, 'Goa budget');
   assert.equal(mk('\u20b937,730').title, 'Budget');
   assert.equal(mk('Goa').sheet.rows[0][2].v, '4 people \u00d7 \u20b9400');
+});
+
+test('a guess that happens to equal a real amount is still a guess', () => {
+  const p = readPlan(JSON.stringify({ kind: 'spreadsheet', message: 'Hi', file: { title: 'Goa', columns: [{ name: 'Item', type: 'text' }, { name: 'Amount', type: 'money' }, { name: 'Notes', type: 'text' }],
+    rows: [['Hotel', 9000, 'Confirmed: 2 rooms \u00d7 2 nights'], ['Scooters', 9000, '2 scooters \u00d7 3 days \u00d7 \u20b91,500/day']] } }), { source: 'Total \u20b99,000, fare \u20b91,500' });
+  assert.equal(p.sheet.rows[0][1].est, undefined); assert.equal(p.sheet.rows[1][1].est, true);
 });
