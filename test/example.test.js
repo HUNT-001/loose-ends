@@ -77,3 +77,14 @@ test('a guess that happens to equal a real amount is still a guess', () => {
     rows: [['Hotel', 9000, 'Confirmed: 2 rooms \u00d7 2 nights'], ['Scooters', 9000, '2 scooters \u00d7 3 days \u00d7 \u20b91,500/day']] } }), { source: 'Total \u20b99,000, fare \u20b91,500' });
   assert.equal(p.sheet.rows[0][1].est, undefined); assert.equal(p.sheet.rows[1][1].est, true);
 });
+
+test('the sums are ours, not the model\'s', () => {
+  const R = '\u20b9', X = '\u00d7';
+  const p = readPlan(JSON.stringify({ kind: 'spreadsheet', message: 'Hi', file: { title: 'Goa', columns: [{ name: 'Item', type: 'text' }, { name: 'Category', type: 'text' }, { name: 'Amount', type: 'money' }, { name: 'Notes', type: 'text' }], rows: [
+    ['Train', 'Travel', 3200, 'Confirmed by train tickets'], ['Hotel', 'Stay', 9000, 'Confirmed by hotel booking'],
+    ['Lunch', 'Food', { est: 7000 }, `4 people ${X} 3 days ${X} ${R}600 per person per day`], ['Scooters', 'Local', { est: 4100 }, `2 scooters ${X} 3 days ${X} ${R}600; fuel ${R}500`],
+    ['Buffer (10%)', 'Buffer', { est: 2480 }, '10% of estimated items']], split: { people: 4 } } }), { source: '3200 9000' });
+  assert.deepEqual(p.sheet.rows.map((r) => r[2].n), [3200, 9000, 7200, 4100, 2350]);
+  assert.equal(p.sheet.rows[4][3].v, `10% of ${R}23,500, for unexpected costs`);
+  assert.equal(preview(p).sum, 'Total 25,850, each of 4: 6,462.50');
+});
