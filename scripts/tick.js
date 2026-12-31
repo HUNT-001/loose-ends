@@ -23,7 +23,7 @@ const cookie = login.headers.get('set-cookie').split(';')[0];
 let done = 0;
 for (let i = 0; i < 8; i++) {
   try {
-    const r = await fetch(`${base}/api/tick`, { method: 'POST', headers: { cookie, 'content-type': 'application/json' }, body: JSON.stringify({ max: 1 }), signal: AbortSignal.timeout(280_000) });
+    const r = await fetch(`${base}/api/tick`, { method: 'POST', headers: { cookie, 'content-type': 'application/json' }, body: JSON.stringify({ max: 1, by: process.stdout.isTTY ? 'hand' : 'schedule' }), signal: AbortSignal.timeout(280_000) });
     if (!r.ok) { console.error(`${stamp()} tick answered ${r.status}`); break; }
     const { did } = await r.json();
     if (!did) break;

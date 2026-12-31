@@ -13,6 +13,7 @@ import { mcpServer } from './lib/mcp.js';
 import * as mail from './lib/mail.js';
 import * as tour from './lib/tour.js';
 import * as example from './lib/example.js';
+import * as awake from './lib/awake.js';
 import * as notion from './lib/notion.js';
 import { alerts, phone } from './lib/push.js';
 import { insights, risk } from './lib/record.js';
@@ -26,7 +27,7 @@ const same = (a, b) => { const x = Buffer.from(String(a)), y = Buffer.from(b); r
 
 const mine = load();
 const mineVault = vault(join(DIR, 'files'), { maxBytes: 5_000_000 });
-const OWNER_CTX = { real: true, s: mine, vault: mineVault, library: boxLibrary(DIR) };
+const OWNER_CTX = { real: true, s: mine, vault: mineVault, library: boxLibrary(DIR), mark: (p) => awake.mark(p) };
 // Visitors' files live only as long as their sandbox. Sandboxes are in memory,
 // so anything left on disk from before a restart belongs to nobody.
 const VISITORS = join(DIR, 'visitors');
@@ -92,7 +93,7 @@ const jobs = new WeakMap(), dozing = new WeakSet();
 function later(ctx, fn) {
   const { s } = ctx, count = (n) => jobs.set(s, (jobs.get(s) || 0) + n);
   count(1);
-  inTurn(s, fn).catch((e) => { console.error('[job]', e.message); s.say = 'A service I depend on did not answer. Nothing was lost. Please try again.'; })
+  awake.during(() => inTurn(s, fn)).catch((e) => { console.error('[job]', e.message); s.say = 'A service I depend on did not answer. Nothing was lost. Please try again.'; })
     .finally(() => { count(-1); if (ctx.real) { save(mine); setTimeout(boardbeat, 0); setTimeout(pushbeat, 0); } });
 }
 const view = async (ctx) => ({
@@ -233,9 +234,9 @@ async function api(req, res, path) {
   }
   if (path === 'tick') { // max 1 lets scripts/tick.js go one promise at a time
     spend(ctx);
-    if (real) await mailbeat();
+    if (real) { if (b.by === 'schedule') awake.look('the hourly automation ran'); await mailbeat(); }
     const max = Math.max(1, Math.min(4, Number(b.max) || 4));
-    return inTurn(s, async () => { const did = await agent.tick(s, ctx, max); return { ...(await finish(ctx)), did }; });
+    return inTurn(s, async () => { const did = await agent.tick(s, ctx, max); if (real) { save(mine); await flush(); } return { ...(await finish(ctx)), did }; });
   }
 
   const m = /^promise\/([\w-]{36})\/(keep|move|drop|remove|work)$/.exec(path);
@@ -247,6 +248,7 @@ async function api(req, res, path) {
     if (!agent.progress.has(p.id)) {
       spend(ctx);
       agent.queued(p, jobs.get(s) > 0 ? 'Finishing another row first.' : 'Picking up the needles.');
+      p.auto = '';
       later(ctx, () => agent.work(s, p, ctx));
     }
     return view(ctx);
@@ -270,7 +272,8 @@ export const server = http.createServer(async (req, res) => {
     // it only makes the sweater go and read its inbox the usual careful way.
     if (path === '/webhook/agentmail') { // the only path the Sprites gateway will register
       res.writeHead(200, { 'content-type': 'application/json' }).end('{"ok":true}');
-      if (Date.now() - lastPoke > 10_000) { lastPoke = Date.now(); setTimeout(mailbeat, 0); }
+      awake.look('an email arrived');
+      if (Date.now() - lastPoke > 10_000) { lastPoke = Date.now(); awake.during(async () => { while (mailing) await nap(300); await mailbeat(); await flush(); }).catch((e) => console.error('[mail]', e.message)); }
       return;
     }
     if (path.startsWith('/api/')) {
@@ -300,12 +303,18 @@ async function boardbeat() {
   finally { boarding = false; }
 }
 setInterval(boardbeat, 60_000).unref();
+// Everything outside is up to date before the Sprite may sleep again.
+const nap = (ms) => new Promise((r) => setTimeout(r, ms));
+async function flush() {
+  while (boarding || pushing) await nap(200);
+  await boardbeat(); await pushbeat();
+}
 // Alerts to the owner's phone.
 let pushing = false, pushOff = 0;
 async function pushbeat() {
   if (pushing || Date.now() < pushOff || !(await attached()).pushover || pushing) return;
   pushing = true;
-  try { if (await alerts(mine, publicUrl)) save(mine); }
+  try { if (await alerts(mine, publicUrl, OWNER_CTX.mark)) save(mine); }
   catch (e) { console.error('[push]', e.message); pushOff = Date.now() + 5 * 60_000; save(mine); }
   finally { pushing = false; }
 }
@@ -337,8 +346,14 @@ async function mailbeat() {
       save(mine);
       return got;
     });
-    for (const p of fresh.slice(0, 2)) await inTurn(mine, async () => { if (agent.isOpen(p) && !p.draft) await agent.work(mine, p, OWNER_CTX); save(mine); });
-    await inTurn(mine, async () => { if (await mail.notify(mine, OWNER_CTX)) save(mine); });
+    for (const p of fresh) { p.auto = 'email'; awake.mark(p); }
+    if (fresh.length) setTimeout(boardbeat, 0); // on the board before the work starts
+    const rest = async () => {
+      for (const p of fresh.slice(0, 2)) await inTurn(mine, async () => { if (agent.isOpen(p) && !p.draft) await agent.work(mine, p, OWNER_CTX); save(mine); });
+      await inTurn(mine, async () => { if (await mail.notify(mine, OWNER_CTX)) save(mine); });
+      if (fresh.length) await flush();
+    };
+    await (fresh.length ? awake.during(rest) : rest());
     await inTurn(mine, async () => { if (await morning(mine)) save(mine); });
   } catch (e) { console.error('[mail]', e.message); }
   finally { mailing = false; }
@@ -349,11 +364,12 @@ let ticking = false;
 async function heartbeat() {
   if (ticking || Date.now() - mine.lastTick < 25 * 60_000 || !mine.promises.some(agent.isOpen)) return;
   ticking = true;
-  try { await inTurn(mine, async () => { await agent.tick(mine, OWNER_CTX, 4); save(mine); }); await mailbeat(); }
+  try { await awake.during(async () => { await inTurn(mine, async () => { await agent.tick(mine, OWNER_CTX, 4); save(mine); }); while (mailing) await nap(300); await mailbeat(); await flush(); }); }
   catch (e) { console.error('[heartbeat]', e.message); }
   finally { ticking = false; }
 }
 setInterval(heartbeat, 20_000).unref();
+setInterval(() => awake.look(), 5000).unref();
 
 // The guide's sample is done for real once, so visitors need not wait for it.
 let tries = 0;
@@ -365,4 +381,5 @@ async function rehearse() {
 setTimeout(rehearse, 30_000).unref();
 setInterval(rehearse, 20 * 60_000).unref();
 
+awake.look();
 server.listen(PORT, () => { console.log(`Loose Ends is being worn on :${server.address().port}`); heartbeat(); setTimeout(mailbeat, 3000); setTimeout(pullbeat, 8000).unref(); setTimeout(pushbeat, 10_000).unref(); });

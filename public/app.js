@@ -168,6 +168,8 @@ async function watch() {
     await add(el('p', 'dim', `A recording of a real run on ${fmt(t.at, { day: 'numeric', month: 'long' })}. The timings are the real ones; the replay is faster.`));
     await add(el('h3', '', `${t.what}${t.who ? ` (for ${t.who})` : ''}`));
     if (t.quote) await add(el('q', 'said', t.quote), 900);
+    const used = ['Sprite', 'AgentMail', 'OpenRouter', 'Box', 'Pinecone', 'Tavily', 'Notion', 'GitHub', 'Pushover'].filter((n) => t.trail.some((x) => x.via?.includes(n)));
+    if (t.auto) await add(el('p', 'alone', `${t.auto === 'email' ? 'It started with one email.' : 'I woke up on my own schedule.'} Nobody pressed a button after that. I used ${used.join(', ')}.`), 900);
     const trail = el('ol', 'trail'); await add(trail, 0);
     for (const x of t.trail) { const li = el('li'); li.append(el('time', '', fmt(x.at, { weekday: 'short', hour: 'numeric', minute: '2-digit' })), el('span', '', ` ${x.text}${x.via ? ` (${x.via})` : ''}`)); trail.append(li); if (!calm) await new Promise((r) => setTimeout(r, 450)); }
     if (t.steps.length) {
