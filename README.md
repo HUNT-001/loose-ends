@@ -44,6 +44,7 @@ Everything it can do today, and what is proven live, is in [CAPABILITIES.md](CAP
 | Tavily | Public facts for budgets and plans, each quoted with its link | Gaps stay gaps |
 | GitHub | Keeps promises about your own repositories: edits the docs on a branch and opens a draft pull request. It never merges. When you merge, the promise is kept | You get a written draft |
 | Notion | A live board of your promises: status, due date, the work and what it still needs | No board |
+| Pushover | Alerts your phone when work is finished, when a deadline is two hours away, and when a promise goes late. Silent at night | No alerts |
 
 Every open promise also has an **Add to Google Calendar** link. It opens Google Calendar with the deadline filled in, so it needs no connector.
 

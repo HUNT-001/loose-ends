@@ -14,6 +14,7 @@ import * as mail from './lib/mail.js';
 import * as tour from './lib/tour.js';
 import * as example from './lib/example.js';
 import * as notion from './lib/notion.js';
+import { alerts, phone } from './lib/push.js';
 import { insights, risk } from './lib/record.js';
 import { morning } from './lib/morning.js';
 import { HOUR } from './lib/when.js';
@@ -92,7 +93,7 @@ function later(ctx, fn) {
   const { s } = ctx, count = (n) => jobs.set(s, (jobs.get(s) || 0) + n);
   count(1);
   inTurn(s, fn).catch((e) => { console.error('[job]', e.message); s.say = 'A service I depend on did not answer. Nothing was lost. Please try again.'; })
-    .finally(() => { count(-1); if (ctx.real) { save(mine); setTimeout(boardbeat, 0); } });
+    .finally(() => { count(-1); if (ctx.real) { save(mine); setTimeout(boardbeat, 0); setTimeout(pushbeat, 0); } });
 }
 const view = async (ctx) => ({
   busy: jobs.get(ctx.s) > 0,
@@ -103,6 +104,7 @@ const view = async (ctx) => ({
   insights: insights(ctx.s),
   tour: tour.read(DIR)?.what || '',
   board: ctx.real ? ctx.s.notion?.url || '' : '',
+  phone: ctx.real && Boolean(phone()),
   mail: ctx.real ? { address: ctx.s.mail?.address || '', email: ctx.s.email || '' } : null,
   limits: ctx.real ? null : { files: VISITOR_FILES },
 });
@@ -298,6 +300,16 @@ async function boardbeat() {
   finally { boarding = false; }
 }
 setInterval(boardbeat, 60_000).unref();
+// Alerts to the owner's phone.
+let pushing = false, pushOff = 0;
+async function pushbeat() {
+  if (pushing || Date.now() < pushOff || !(await attached()).pushover || pushing) return;
+  pushing = true;
+  try { if (await alerts(mine, publicUrl)) save(mine); }
+  catch (e) { console.error('[push]', e.message); pushOff = Date.now() + 5 * 60_000; save(mine); }
+  finally { pushing = false; }
+}
+setInterval(pushbeat, 60_000).unref();
 // Has somebody merged a pull request the sweater opened?
 let pulling = false;
 async function pullbeat() {
@@ -353,4 +365,4 @@ async function rehearse() {
 setTimeout(rehearse, 30_000).unref();
 setInterval(rehearse, 20 * 60_000).unref();
 
-server.listen(PORT, () => { console.log(`Loose Ends is being worn on :${server.address().port}`); heartbeat(); setTimeout(mailbeat, 3000); setTimeout(pullbeat, 8000).unref(); });
+server.listen(PORT, () => { console.log(`Loose Ends is being worn on :${server.address().port}`); heartbeat(); setTimeout(mailbeat, 3000); setTimeout(pullbeat, 8000).unref(); setTimeout(pushbeat, 10_000).unref(); });

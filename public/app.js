@@ -205,6 +205,7 @@ function paint() {
     li.append(el('span', '', 'Its own inbox'), b); $('wool').append(li); }
   if (s.connectors.notion) { const li = el('li'), b = el('b'); if (s.board) { const a = el('a', '', 'Open in Notion'); a.href = s.board; a.target = '_blank'; a.rel = 'noopener'; b.append(a); } else b.textContent = s.real ? 'Notion, setting up' : 'Notion, owner only'; li.append(el('span', '', 'Promise board'), b); $('wool').append(li); }
   if (s.connectors.github) { const li = el('li'); li.append(el('span', '', 'Code'), el('b', '', s.real ? 'GitHub, pull requests only' : 'GitHub, owner only')); $('wool').append(li); }
+  if (s.connectors.pushover) { const li = el('li'); li.append(el('span', '', 'Phone alerts'), el('b', '', !s.real ? 'Pushover, owner only' : s.phone ? 'Pushover, when it matters' : 'Pushover, needs your user key')); $('wool').append(li); }
   $('mailme').hidden = !(s.real && s.connectors.agentmail);
   $('morning').hidden = !(s.real && s.connectors.agentmail && s.mail?.email);
   $('watch').hidden = !s.tour; $('watch').textContent = `Watch it work: ${s.tour}`;
