@@ -14,8 +14,8 @@ const LINES = {
   learn: 'I learn which promises you miss, and I start those early.',
   skip: 'Ignore me for a day or two, and I come apart.',
   kept: 'Keep your word, and I light up.',
-  inbox: "I have my own inbox, too. Forward me an email, and I send back the finished file. And every morning, I tell you what's coming loose.",
-  sprite: 'I live on a Fly dot I O Sprite. I sleep, I wake every hour, and I reach six services through connectors, so there are no keys on me.',
+  inbox: "I have my own inbox, too. This one is a real recording. One email goes in. About a minute later, your phone buzzes, the finished budget is back, and nobody pressed a button.",
+  sprite: 'I live on a Fly dot I O Sprite. I sleep, I wake every hour, and I reach nine services through connectors, so there are no keys on me.',
   end: 'Now go, and call your grandma.',
 };
 const s = load();
