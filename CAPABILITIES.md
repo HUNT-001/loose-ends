@@ -58,7 +58,7 @@ Each promise becomes one knitted band on an ugly sweater, with its name and a li
 |---|---|
 | Reads one Box folder, `Loose Ends Library`. The Box connector itself can reach your whole Box account, so this limit is kept by the app, not by Box: use a Box account made for this | Live |
 | Reads .txt, .md, .csv, .docx, .xlsx, .pptx and PDFs with real text: up to 60 files, 8 MB each. Only fetches a file again when it changes. | Live (txt and md); other types tested |
-| Searches by exact words, and by meaning with Pinecone. The two rankings are merged. | Words: live. Meaning: Pinecone not attached |
+| Searches by exact words, and by meaning with Pinecone. The two rankings are merged. | Live |
 | Shows the relevant passages to the model before it plans | Live (hotel name and dates came from the Box file) |
 | Looks up each remaining gap separately. Accepts an answer only if the quote is really in the file and the value is really in the quote. | Tested |
 | Shows every filled fact with its file and the exact quote, under **Found in your files**. Dates, names and amounts the work took from a file are quoted too, even when the model did not say so | Tested |
@@ -76,20 +76,24 @@ Each promise becomes one knitted band on an ugly sweater, with its name and a li
 | What | Status |
 |---|---|
 | Every 25 minutes while awake, does the work for anything due within a day, and writes the late note for anything that just went late | Tested |
-| An hourly scheduled wake, so this happens while you are away. Each wake runs `scripts/tick.js`, which does the due work one promise at a time and lets the Sprite sleep again. | Tested; schedule not set yet |
-| Remembers your track record ("You dropped the last one for Priya") from similar past promises | Tested (with Pinecone: not attached) |
+| An hourly scheduled wake, so this happens while you are away. Each wake runs `scripts/tick.js`, which does the due work one promise at a time and lets the Sprite sleep again. | Live |
+| Remembers your track record ("You dropped the last one for Priya") from similar past promises | Live |
 | Shows every step as a knitted row while it works, including attempts it threw away, and keeps them under **How I did this** | Live (steps printed by try-files) |
 
 ## 5b. Its own inbox (AgentMail)
 
 | What | Status |
 |---|---|
-| Gets its own email address on first start (shown on the care label) | Tested |
-| Forward it a thread from your own address and it knits in your promises, starts the work at once, and emails you the finished draft with the file attached | Tested |
+| Gets its own email address on first start (shown on the care label) | Live |
+| Forward it a thread from your own address and it knits in your promises, starts the work at once, and emails you the finished draft with the file attached | Live |
 | Reads mail only from the address you save on the page. Mail from anyone else is labelled `ignored` and never shown to the model | Tested |
 | Reply to the draft email with `done`, `drop`, `move to Friday 5pm` or `send it to name@example.com` | Tested |
 | Sends work on only to an address you typed in your own reply, copies you, and refuses while any gap is still blank | Tested |
-| AgentMail pings the Sprite when mail arrives, which wakes it. The ping is not trusted; it only makes the sweater check its inbox | Tested |
+| AgentMail pings the Sprite when mail arrives, which wakes it. The ping is not trusted; it only makes the sweater check its inbox | Live (add the webhook by hand in the AgentMail console; the connector does not allow it) |
+| Holds the Sprite awake until the work is finished, then lets it sleep. Each promise's timeline says when it slept and what woke it | Live |
+| **Notion:** a board of your promises with status, due date, the work and what it still needs | Live |
+| **Pushover:** an alert when work is finished, when a deadline is two hours away and when a promise goes late. Silent at night | Live (finished work); the other two tested |
+| **GitHub:** a promise about your own repository becomes a draft pull request that edits documentation only, on repositories the owner listed. It never merges. A merge marks the promise kept | Live ([the first one](https://github.com/HUNT-001/loose-ends/pull/1)); the merge step tested |
 
 ## 5c. It learns how you slip
 

@@ -165,7 +165,7 @@ async function watch() {
   body.replaceChildren(); box.showModal();
   const add = async (node, pause = 650) => { if (run_ !== playing_tour || !box.open) throw 0; body.append(node); if (!calm) { node.classList.add('knitin'); node.scrollIntoView({ block: 'nearest', behavior: 'smooth' }); await new Promise((r) => setTimeout(r, pause)); } };
   try {
-    await add(el('p', 'dim', `A recording of a real run on ${fmt(t.at, { day: 'numeric', month: 'long' })}. The timings are the real ones; the replay is faster.`));
+    await add(el('p', 'dim', `A recording of a real run on ${fmt(t.trail.at(-1)?.at || t.at, { day: 'numeric', month: 'long' })}. The timings are the real ones; the replay is faster.`));
     await add(el('h3', '', `${t.what}${t.who ? ` (for ${t.who})` : ''}`));
     if (t.quote) await add(el('q', 'said', t.quote), 900);
     const used = ['Sprite', 'AgentMail', 'OpenRouter', 'Box', 'Pinecone', 'Tavily', 'Notion', 'GitHub', 'Pushover'].filter((n) => t.trail.some((x) => x.via?.includes(n)));

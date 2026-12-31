@@ -19,12 +19,11 @@ I built it for Fly.io Hack-mas 2026.
 - **Looks up public facts.** If your files don't have a fare or a price a budget needs, it searches the web with Tavily and keeps a figure only if it can quote the page, with the link.
 - **Has its own inbox.** Forward it a thread from your email. It knits in your promises, does the work and emails you the draft with the file attached. Reply `done`, `drop`, `move to Friday` or `send it to leo@example.com`, and it does that. It reads mail only from you and sends work on only to an address you typed.
 - **Wears the truth.** Kept bands light up. Moved deadlines leave a darning patch for good. Broken ones unravel over three days.
-
-Everything it can do today, and what is proven live, is in [CAPABILITIES.md](CAPABILITIES.md).
-
 - **Learns how you slip.** If you usually miss promises to someone, or ones due on a certain day, it says so and starts early.
 - **Morning voice note.** What is coming loose, spoken and emailed to you.
 - **Watch it work.** Visitors can replay a real run the owner chose to show.
+
+Everything it can do today, and what is proven live, is in [CAPABILITIES.md](CAPABILITIES.md).
 
 ## How it uses Sprites
 
