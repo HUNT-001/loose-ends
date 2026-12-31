@@ -31,7 +31,7 @@ Everything it can do today, and what is proven live, is in [CAPABILITIES.md](CAP
 | | |
 |---|---|
 | Persistent disk | The sweater is one file on the Sprite. It is still there after every sleep. |
-| Sleep and wake | It costs nothing asleep. An hourly automation wakes it, and so does new mail. It notices time has passed, and it works. While it works it holds the Sprite awake with the Tasks API, then lets it sleep. |
+| Sleep and wake | It costs nothing asleep. An hourly automation wakes it, and so does new mail. It notices time has passed, and it works. While it works it holds the Sprite awake, then lets it sleep. |
 | Connectors | Every outside call goes through the gateway. There is no API key in the code, the environment or the disk, and a test checks that. |
 
 | Connector | Job | Without it |

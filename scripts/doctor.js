@@ -6,6 +6,7 @@ import { fileAway, learn, nearest, recall, remember, speak, unlearn } from '../l
 import { search } from '../lib/web.js';
 import { load } from '../lib/store.js';
 import { inbox } from '../lib/mail.js';
+import { canHold, during } from '../lib/awake.js';
 import { board } from '../lib/notion.js';
 import { check } from '../lib/push.js';
 import { allowed, who } from '../lib/github.js';
@@ -29,6 +30,7 @@ const tests = {
   pinecone: async () => { const p = { id: 'doctor', what: 'Test the wool', who: '', state: 'kept', moves: 0, due: 0, closed: 0 }; await remember(p); await recall(p); await learn([{ id: 'doctor', file: 'doctor', text: 'Test the wool' }]); await new Promise((r) => setTimeout(r, 5000)); const near = await nearest('wool test', 3); await unlearn(['doctor']); return `wrote and read a memory; file search ${near.includes('doctor') ? 'works' : 'did not find its test passage yet (new entries can take a while)'}`; },
 };
 let ok = 0;
+if (canHold()) { let held = true; const quiet = console.error; console.error = (...a) => { held = false; console.log('X  staying awake:', ...a.slice(1)); }; await during(async () => {}); console.error = quiet; if (held) console.log('OK staying awake: the Sprite will not doze off in the middle of a job'); }
 for (const [name, test] of Object.entries(tests)) {
   if (!found[name]) { console.log(`-  ${name}: not attached (or no access policy for this Sprite)`); continue; }
   try { console.log(`OK ${name}: ${await test()}`); ok++; } catch (e) { console.log(`X  ${name}: ${e.message}\n     via ${found[name]}${name === 'box' && /oauth_unreachable/.test(e.message) ? '\n     Fly could not refresh the Box sign-in. In the Fly dashboard, open the Box connector and reconnect it with the same Box account.' : ''}${name === 'openrouter' && e.status === 401 ? '\n     OpenRouter does not know this key. Make a new one at openrouter.ai/keys and replace it in the Fly connector.' : ''}`); }
