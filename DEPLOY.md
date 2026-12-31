@@ -15,7 +15,6 @@ Needs flyctl 0.5.34 or later. Replace `ORG` with your organization.
    - Tavily (API key; used only to fill public facts like fares and prices)
    - GitHub, optional. Make a fine-grained token for only the repositories you want (Contents and Pull requests: read and write), and add it as a **Custom API** connector named `GitHub` with base URL `https://api.github.com`. Then list the same repositories, one `owner/name` per line, in `data/github-repos.txt`. It refuses every other repository, only edits documentation files, and never merges
    - Notion, optional (internal connection token). In Notion, make an internal connection, make a page called `Loose Ends` and share it with the integration. The sweater builds the board inside it. If `doctor` cannot find it, pass its gateway address as `NOTION_GATEWAY_URL`.
-   - Google Workspace, optional, for deadlines on your calendar. Make your own OAuth client with Google's personal setup (Web application, redirect address `https://api.sprites.dev/v1/oauth/google_workspace/callback`), then continue with the same Google account. Only Calendar is used. If `doctor` cannot find the calendar, put the path from the connector's API example in `data/calendar-path.txt`.
 3. **Code**, inside the Sprite:
    ```sh
    fly sprites console -o ORG -s loose-ends

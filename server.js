@@ -14,7 +14,6 @@ import * as mail from './lib/mail.js';
 import * as tour from './lib/tour.js';
 import * as example from './lib/example.js';
 import * as notion from './lib/notion.js';
-import * as calendar from './lib/calendar.js';
 import { insights, risk } from './lib/record.js';
 import { morning } from './lib/morning.js';
 import { HOUR } from './lib/when.js';
@@ -93,7 +92,7 @@ function later(ctx, fn) {
   const { s } = ctx, count = (n) => jobs.set(s, (jobs.get(s) || 0) + n);
   count(1);
   inTurn(s, fn).catch((e) => { console.error('[job]', e.message); s.say = 'A service I depend on did not answer. Nothing was lost. Please try again.'; })
-    .finally(() => { count(-1); if (ctx.real) { save(mine); setTimeout(boardbeat, 0); setTimeout(datebeat, 0); } });
+    .finally(() => { count(-1); if (ctx.real) { save(mine); setTimeout(boardbeat, 0); } });
 }
 const view = async (ctx) => ({
   busy: jobs.get(ctx.s) > 0,
@@ -104,11 +103,10 @@ const view = async (ctx) => ({
   insights: insights(ctx.s),
   tour: tour.read(DIR)?.what || '',
   board: ctx.real ? ctx.s.notion?.url || '' : '',
-  dates: Boolean(ctx.real && ctx.s.calendar?.ok),
   mail: ctx.real ? { address: ctx.s.mail?.address || '', email: ctx.s.email || '' } : null,
   limits: ctx.real ? null : { files: VISITOR_FILES },
 });
-const finish = async (ctx) => { if (ctx.real) { save(mine); setTimeout(boardbeat, 0); setTimeout(datebeat, 0); } return view(ctx); };
+const finish = async (ctx) => { if (ctx.real) { save(mine); setTimeout(boardbeat, 0); } return view(ctx); };
 const mcp = mcpServer({ ctx: OWNER_CTX, inTurn, save: () => { save(mine); setTimeout(mailbeat, 0); }, version: '1.0.0' });
 const tooManyKeys = () => { if (Date.now() - badKeys.at > 10 * 60_000) badKeys = { at: Date.now(), n: 0 }; return badKeys.n >= 20; };
 async function mcpRoute(req, res) {
@@ -300,16 +298,6 @@ async function boardbeat() {
   finally { boarding = false; }
 }
 setInterval(boardbeat, 60_000).unref();
-// The owner's calendar, the same way.
-let dating = false, datesOff = 0;
-async function datebeat() {
-  if (dating || Date.now() < datesOff || !(await attached()).calendar || dating) return;
-  dating = true;
-  try { if (await calendar.sync(mine)) save(mine); }
-  catch (e) { console.error('[calendar]', e.message); datesOff = Date.now() + 5 * 60_000; save(mine); }
-  finally { dating = false; }
-}
-setInterval(datebeat, 60_000).unref();
 // Has somebody merged a pull request the sweater opened?
 let pulling = false;
 async function pullbeat() {
@@ -365,4 +353,4 @@ async function rehearse() {
 setTimeout(rehearse, 30_000).unref();
 setInterval(rehearse, 20 * 60_000).unref();
 
-server.listen(PORT, () => { console.log(`Loose Ends is being worn on :${server.address().port}`); heartbeat(); setTimeout(mailbeat, 3000); setTimeout(pullbeat, 8000).unref(); setTimeout(datebeat, 10_000).unref(); });
+server.listen(PORT, () => { console.log(`Loose Ends is being worn on :${server.address().port}`); heartbeat(); setTimeout(mailbeat, 3000); setTimeout(pullbeat, 8000).unref(); });

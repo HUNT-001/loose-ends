@@ -44,7 +44,8 @@ Everything it can do today, and what is proven live, is in [CAPABILITIES.md](CAP
 | Tavily | Public facts for budgets and plans, each quoted with its link | Gaps stay gaps |
 | GitHub | Keeps promises about your own repositories: edits the docs on a branch and opens a draft pull request. It never merges. When you merge, the promise is kept | You get a written draft |
 | Notion | A live board of your promises: status, due date, the work and what it still needs | No board |
-| Google Calendar | Each deadline on your calendar, with two reminders. It follows the promise when it moves, is kept or is let go. It invites nobody and touches only its own events | No calendar |
+
+Every open promise also has an **Add to Google Calendar** link. It opens Google Calendar with the deadline filled in, so it needs no connector.
 
 Each is optional and is discovered at runtime. The care label in the app says which are really attached.
 

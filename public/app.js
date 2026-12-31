@@ -37,6 +37,13 @@ function when(p) {
 }
 function button(text, fn, cls) { const b = el('button', cls, text); b.type = 'button'; b.onclick = () => fn(b); return b; }
 
+// Opens Google Calendar with the deadline filled in. Nothing is saved until the
+// person presses Save there, so it needs no connector and no sign-in here.
+function calendarLink(p) {
+  const at = (ms) => new Date(ms).toISOString().replace(/[-:]|\.\d+/g, '');
+  return `https://calendar.google.com/calendar/render?${new URLSearchParams({ action: 'TEMPLATE', text: p.what, dates: `${at(p.due - 18e5)}/${at(p.due)}`,
+    details: `You said: "${p.quote}"${p.who ? `\nTo: ${p.who}` : ''}\n\nFrom Loose Ends: ${location.origin}` })}`;
+}
 function row(p) {
   const li = el('li', p.id === open ? 'lit' : ''); li.id = `p-${p.id}`;
   const what = el('p', 'what'), sw = el('i'); sw.style.background = COLORS[p.color % COLORS.length][0]; what.append(sw, el('span', '', p.what)); li.append(what);
@@ -51,6 +58,7 @@ function row(p) {
   else acts.append(p.draft ? button(p.id === open ? 'Hide the work' : 'See the work', () => { open = open === p.id ? null : p.id; sweater.light(open); paint(); })
     : button('Do it for me', (b) => doWork(b, p)));
   acts.append(button('Move it', () => { moving = moving === p.id ? null : p.id; paint(); }), button('Let it go', go('drop')), button('Not a promise', go('remove')));
+  if (p.due > now()) { const a = el('a', '', 'Add to Google Calendar'); a.href = calendarLink(p); a.target = '_blank'; a.rel = 'noopener'; acts.append(a); }
   li.append(acts);
   if (moving === p.id) {
     const f = el('form', 'move'), i = el('input'); i.type = 'datetime-local'; i.required = true; i.setAttribute('aria-label', 'New time');
@@ -197,7 +205,6 @@ function paint() {
     li.append(el('span', '', 'Its own inbox'), b); $('wool').append(li); }
   if (s.connectors.notion) { const li = el('li'), b = el('b'); if (s.board) { const a = el('a', '', 'Open in Notion'); a.href = s.board; a.target = '_blank'; a.rel = 'noopener'; b.append(a); } else b.textContent = s.real ? 'Notion, setting up' : 'Notion, owner only'; li.append(el('span', '', 'Promise board'), b); $('wool').append(li); }
   if (s.connectors.github) { const li = el('li'); li.append(el('span', '', 'Code'), el('b', '', s.real ? 'GitHub, pull requests only' : 'GitHub, owner only')); $('wool').append(li); }
-  if (s.connectors.calendar) { const li = el('li'); li.append(el('span', '', 'Deadlines'), el('b', '', !s.real ? 'Google Calendar, owner only' : s.dates ? 'On your Google Calendar' : 'Google Calendar, setting up')); $('wool').append(li); }
   $('mailme').hidden = !(s.real && s.connectors.agentmail);
   $('morning').hidden = !(s.real && s.connectors.agentmail && s.mail?.email);
   $('watch').hidden = !s.tour; $('watch').textContent = `Watch it work: ${s.tour}`;
