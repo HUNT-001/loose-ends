@@ -7,6 +7,7 @@ import { search } from '../lib/web.js';
 import { load } from '../lib/store.js';
 import { inbox } from '../lib/mail.js';
 import { board } from '../lib/notion.js';
+import { check } from '../lib/calendar.js';
 import { allowed, who } from '../lib/github.js';
 
 const found = await connectors(true);
@@ -24,6 +25,7 @@ const tests = {
   tavily: async () => { const r = await search('Hyderabad to Goa train fare sleeper class', 2); return r.length ? `${r.length} pages, first from ${r[0].file}` : 'searched, but no pages came back'; },
   github: async () => { const me = await who(), list = allowed(); for (const r of list) await (await call('github', `/repos/${r}`, { method: 'GET', headers: { 'user-agent': 'loose-ends' } })).json(); return `signed in as ${me}, ${list.length ? `allowed to change only ${list.join(', ')}` : 'but no repository is allowed yet: put owner/name in data/github-repos.txt'}`; },
   notion: async () => { const b = await board({ ...load() }); return `your promise board is ${b.url || b.db}`; },
+  google_workspace: async () => check(load().tz),
   pinecone: async () => { const p = { id: 'doctor', what: 'Test the wool', who: '', state: 'kept', moves: 0, due: 0, closed: 0 }; await remember(p); await recall(p); await learn([{ id: 'doctor', file: 'doctor', text: 'Test the wool' }]); await new Promise((r) => setTimeout(r, 5000)); const near = await nearest('wool test', 3); await unlearn(['doctor']); return `wrote and read a memory; file search ${near.includes('doctor') ? 'works' : 'did not find its test passage yet (new entries can take a while)'}`; },
 };
 let ok = 0;
