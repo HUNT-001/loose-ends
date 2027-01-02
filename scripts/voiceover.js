@@ -1,6 +1,4 @@
 // Run inside the Sprite: npm run voiceover
-// The sweater narrates its own demo video, in its own Deepgram voice, and
-// emails the owner one zip with a numbered clip for each scene.
 import JSZip from 'jszip';
 import { speak } from '../lib/partners.js';
 import { inbox, owners, sendOwner } from '../lib/mail.js';
@@ -14,12 +12,17 @@ const LINES = {
   learn: 'I learn which promises you miss, and I start those early.',
   skip: 'Ignore me for a day or two, and I come apart.',
   kept: 'Keep your word, and I light up.',
-  inbox: "I have my own inbox, too. This one is a real recording. One email goes in. About a minute later, your phone buzzes, the finished budget is back, and nobody pressed a button.",
-  sprite: 'I live on a Fly dot I O Sprite. I sleep, I wake every hour, and I reach nine services through connectors, so there are no keys on me.',
+  inbox:
+    'I have my own inbox, too. This one is a real recording. One email goes in. About a minute later, your phone buzzes, the finished budget is back, and nobody pressed a button.',
+  sprite:
+    'I live on a Fly dot I O Sprite. I sleep, I wake every hour, and I reach nine services through connectors, so there are no keys on me.',
   end: 'Now go, and call your grandma.',
 };
 const s = load();
-if (!owners(s).length) { console.error('Save your email on the sweater page first.'); process.exit(1); }
+if (!owners(s).length) {
+  console.error('Save your email on the sweater page first.');
+  process.exit(1);
+}
 const zip = new JSZip();
 let n = 0;
 for (const [id, text] of Object.entries(LINES)) {
@@ -29,5 +32,9 @@ for (const [id, text] of Object.entries(LINES)) {
 }
 await inbox(s);
 const content = (await zip.generateAsync({ type: 'nodebuffer' })).toString('base64');
-await sendOwner(s, { subject: 'My demo voice', text: 'Ten clips, one for each scene of the video.', attachments: [{ filename: 'voiceover.zip', content, content_type: 'application/zip' }] });
+await sendOwner(s, {
+  subject: 'My demo voice',
+  text: 'Ten clips, one for each scene of the video.',
+  attachments: [{ filename: 'voiceover.zip', content, content_type: 'application/zip' }],
+});
 console.log(`Emailed voiceover.zip to ${owners(s)[0]}`);

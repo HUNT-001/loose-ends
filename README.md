@@ -6,7 +6,7 @@
 
 "I'll send you the slides by Friday." We say these things all day and no to-do app ever hears them. Loose Ends does. Talk to it or paste a chat, and it finds what *you* promised, knits each promise into a sweater as its own band, and gets to work. Miss one and the letters come off stitch by stitch until there is a hole you can see through.
 
-I built it for Fly.io Hack-mas 2026.
+It runs on a Fly.io Sprite.
 
 ## What it does
 
